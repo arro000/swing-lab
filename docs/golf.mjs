@@ -63,7 +63,8 @@ export function playStroke(metrics, { hole, from, club, type, lie, aim, wind, st
   const curve = putting ? 0 : strike.x * carry * 0.10;
   const at = t => world(carry * t, (putting ? 0 : lateral * (0.55 * t + 0.45 * t * t)) + (drift + curve) * t * t,
     height + club.loft * apex * carry * t * (1 - t));
-  const ground = t => world(carry + roll * t, lateral * (putting ? t : 1) + drift + curve, height);
+  const slopeBend = putting && hole.slope ? hole.slope.x * roll * 0.9 : 0;
+  const ground = t => world(carry + roll * t, lateral * (putting ? t : 1) + drift + curve + slopeBend * t * t, height);
   const startRoll = ground(0);
   const end = ground(1);
   const dx = end.x - startRoll.x;
