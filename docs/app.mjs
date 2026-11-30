@@ -1,6 +1,7 @@
-import { clubs, distanceToPin, holes, lieAt, maxYards, playStroke, shots, windAt } from './golf.mjs?v=1.6';
-import { controllerActions, pulse, rightStick } from './controller.mjs?v=1.8.1';
-import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.5';
+import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=1.9';
+import { clubs, distanceToPin, holes, lieAt, playStroke, shotProfile, shots, windAt } from './golf.mjs?v=1.9';
+import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=1.9';
+import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.9';
 
 const byId = id => document.getElementById(id);
 const [field, pad, stick, thumb, grip, lock, phase, trace, map, lie, report, charge, replay] =
@@ -33,7 +34,16 @@ for (const [select, options] of [[club, clubs], [type, shots]]) {
   for (const [key, option] of Object.entries(options)) select.add(new Option(option.name, key));
 }
 const powerMeter = byId('power-meter');
-const shapePanel = byId('shape');
+const shapeButton = byId('shape');
+const shapePanel = byId('shape-panel');
+function toggleShape(open) {
+  shapePanel.hidden = !open;
+  shapeButton.setAttribute('aria-expanded', String(open));
+}
+shapeButton.addEventListener('click', () => toggleShape(shapePanel.hidden));
+shapePanel.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { toggleShape(false); shapeButton.focus(); }
+});
 const pill = byId('shot-pill');
 let reportTimer;
 function revealReport() {
@@ -46,6 +56,9 @@ function revealReport() {
 }
 pill.addEventListener('click', revealReport);
 const resetCamera = byId('reset-camera');
+const fullPath = byId('full-path');
+const shotLive = byId('shot-live');
+fullPath.addEventListener('click', () => { if (range?.frameShot()) resetCamera.hidden = false; });
 resetCamera.addEventListener('click', () => {
   range?.resetCamera();
   resetCamera.hidden = true;
@@ -58,12 +71,13 @@ function strikeLabel() {
     strike.y < -0.1 ? 'Topspin' : strike.y > 0.1 ? 'Backspin' : ''].filter(Boolean).join(' · ') || 'Center';
 }
 function setStrike(x, y) {
-  strike = clampStick(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+  strike = clampStick(x, y);
   const dot = byId('strike-dot');
   dot.style.left = `${50 + 42 * strike.x}%`;
   dot.style.top = `${50 + 42 * strike.y}%`;
   byId('strike-label').textContent = strikeLabel();
   strikeBall.setAttribute('aria-label', `Ball strike: ${strikeLabel()}`);
+  if (club.value && !pending) refreshAim();
 }
 function pickStrike(event) {
   const bounds = strikeBall.getBoundingClientRect();
@@ -92,35 +106,62 @@ const puttingPractice = () => modeSelect.value === 'putting';
 const currentHole = () => inRound() ? holes[holeIndex] : holes.find(hole => hole.map === map.value);
 const scoreLabel = n => n === 0 ? 'E' : n > 0 ? `+${n}` : String(n);
 
-function setupView() {
-  const hole = currentHole();
-  const distance = distanceToPin(hole, from);
-  const putting = club.value === 'putter';
-  const max = maxYards(clubs[club.value], shots[type.value], lie.value, distance);
-  const expectedTotal = max * (1 + (putting ? 0 : surfaces[lie.value].roll * shots[type.value].roll));
-  targetPower = Math.max(5, Math.min(100, Math.round(100 * distance / expectedTotal)));
-  const localWind = windAt(hole, from, Number(aim.value), Number(wind.value));
-  const cross = Math.round(localWind.cross), tail = Math.round(localWind.tail);
-  const speed = Math.hypot(localWind.cross, localWind.tail);
-  const direction = Math.atan2(localWind.cross, localWind.tail) * 180 / Math.PI;
+const powerInput = byId('aim-power');
+const aimSurface = byId('aim-surface');
+let manualPower, aimDrag, aimStickTime;
+const setupForShot = () => ({ hole: currentHole(), from, club: clubs[club.value], type: shots[type.value],
+  lie: lie.value, aim: Number(aim.value), wind: Number(wind.value), strike });
+
+function updateWind({ hole, from, aim, wind }, putting) {
+  const { cross, tail } = windAt(hole, from, aim, wind);
+  const speed = Math.hypot(cross, tail);
+  const direction = Math.atan2(cross, tail) * 180 / Math.PI;
   byId('wind-fill').style.strokeDashoffset = String(100 - Math.min(100, speed * 5));
   const arrow = byId('wind-arrow');
   arrow.style.visibility = speed ? 'visible' : 'hidden';
   arrow.setAttribute('transform', `rotate(${direction})`);
-  byId('wind-speed').textContent = `${Math.round(speed)} mph`;
+  byId('wind-speed').textContent = putting ? 'Putting' : `${Math.round(speed)} mph`;
   const compass = ['Tailwind', 'Tail ↗', 'Crosswind →', 'Head ↘', 'Headwind', 'Head ↙', 'Crosswind ←', 'Tail ↖'];
   byId('wind-direction').textContent = putting ? 'Off for putts' : speed ? compass[Math.round((direction + 360) / 45) % 8] : 'Calm';
-  byId('strike').disabled = putting || Boolean(pending);
+}
+
+function refreshAim() {
+  const setup = setupForShot();
+  const { putting, bearing, carry, roll } = shotProfile(setup);
+  const reach = carry + roll;
+  const suggested = aimPower(100 * distanceToPin(setup.hole, from) / reach);
+  targetPower = Math.round(manualPower ?? suggested);
+  const angle = Math.round(setup.aim);
+  const distance = reach * targetPower / 100;
+  powerInput.value = targetPower;
+  byId('aim-value').textContent = angle ? `${Math.abs(angle)}° ${angle < 0 ? 'L' : 'R'}` : 'Straight';
+  byId('aim-power-value').textContent = `${targetPower}%`;
   byId('timing-mark').setAttribute('r', String(42 * targetPower / 100));
-  byId('hole-info').textContent = `${inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : puttingPractice() ? 'Putting practice' : 'Practice'} · ${formatDistance(distance, putting)} to pin`;
+  byId('shot-hud').textContent = `Aim ${formatDistance(distance, putting)} · ${targetPower}%`;
+  updateWind(setup, putting);
+  if (range && !pending && range.setAim(bearing, distance)) resetCamera.hidden = true;
+}
+
+function applyAim({ angle, power }) {
+  const previousAngle = Number(aim.value);
+  aim.value = aimAngle(angle);
+  if (power !== undefined) manualPower = aimPower(power);
+  if (previousAngle !== Number(aim.value) || power !== undefined) {
+    refreshAim();
+  }
+}
+
+function setupView() {
+  const hole = currentHole();
+  const putting = club.value === 'putter';
+  const distance = distanceToPin(hole, from);
+  byId('strike').disabled = putting || Boolean(pending);
+  shapeButton.disabled = putting || Boolean(pending);
+  if (shapeButton.disabled) toggleShape(false);
+  byId('hole-info').textContent = `${inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : puttingPractice() ? 'Putting practice' : 'Practice'} · ${(distance * 0.9144).toFixed(putting ? 1 : 0)} m to pin`;
   const running = cards.reduce((sum, score, index) => sum + score - holes[index].par, 0);
   byId('round-score').textContent = inRound() ? `${scoreLabel(running)} · ${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}` : '';
-  byId('aim-value').textContent = `${Math.abs(aim.value)}°${Number(aim.value) ? (aim.value < 0 ? ' L' : ' R') : ''}`;
-  const crossText = cross ? `${Math.abs(cross)} mph ${cross < 0 ? '←' : '→'}` : '';
-  const tailText = tail ? `${Math.abs(tail)} mph ${tail < 0 ? 'head' : 'tail'}` : '';
-  const windText = putting ? 'Wind off for putts' : [crossText, tailText].filter(Boolean).join(' · ') || 'Calm';
-  byId('shot-plan').textContent = `${targetPower}% target · ${windText}`;
-  byId('shot-hud').textContent = `${targetPower}% target · 100% full`;
+  refreshAim();
 }
 
 function formatDistance(yards, feet = false) {
@@ -130,8 +171,10 @@ function formatDistance(yards, feet = false) {
 
 function configureRange() {
   resetCamera.hidden = true;
+  shotLive.hidden = true;
+  fullPath.hidden = true;
   const hole = currentHole();
-  range?.configure(hole, surfaces[lie.value], from, club.value === 'putter', Number(aim.value));
+  range?.configure(hole, surfaces[lie.value], from, club.value === 'putter');
   setupView();
 }
 
@@ -141,11 +184,15 @@ function resetHole() {
   lie.value = puttingPractice() ? 'green' : inRound() ? 'fairway' : lie.value;
   from = lie.value === 'green' ? { x: 0, z: -hole.length + 8 } : { x: 0, z: 0 };
   strokes = 0;
-  setStrike(0, 0);
   pending = undefined;
   aim.value = 0;
+  manualPower = undefined;
   club.value = lie.value === 'green' ? 'putter' : hole.par === 3 ? 'iron' : 'driver';
   type.value = club.value === 'putter' ? 'putt' : 'normal';
+  setStrike(0, 0);
+  clearTimeout(reportTimer);
+  lastShot = undefined;
+  pill.hidden = true;
   report.hidden = true;
   setPlayControls(false);
   configureRange();
@@ -153,9 +200,11 @@ function resetHole() {
 }
 
 function setPlayControls(waiting) {
-  map.disabled = inRound() || puttingPractice() || waiting;
+  map.disabled = inRound() || waiting;
+  shapeButton.disabled = waiting || club.value === 'putter';
   lie.disabled = inRound() || puttingPractice() || waiting;
-  for (const field of [club, type, wind, aim]) field.disabled = waiting;
+  for (const field of [wind, aim, powerInput, byId('auto-aim')]) field.disabled = waiting;
+  club.disabled = type.disabled = waiting || puttingPractice();
   byId('strike').disabled = waiting || club.value === 'putter';
   advance.hidden = !waiting;
 }
@@ -164,6 +213,7 @@ modeSelect.addEventListener('change', () => {
   finish();
   holeIndex = 0;
   cards = [];
+  if (!puttingPractice() && lie.disabled) lie.value = 'fairway';
   resetHole();
 });
 for (const field of [map, lie]) field.addEventListener('change', () => {
@@ -173,11 +223,12 @@ for (const field of [map, lie]) field.addEventListener('change', () => {
 club.addEventListener('change', () => {
   if (club.value === 'putter') {
     type.value = 'putt';
+    manualPower = undefined;
     if (!inRound() && lie.value !== 'green') {
       lie.value = 'green';
       from = { x: 0, z: -currentHole().length + 8 };
     }
-  } else if (type.value === 'putt') type.value = 'normal';
+  } else if (type.value === 'putt') { type.value = 'normal'; manualPower = undefined; }
   configureRange();
 });
 type.addEventListener('change', () => {
@@ -189,8 +240,10 @@ type.addEventListener('change', () => {
     configureRange();
   }
 });
-wind.addEventListener('change', setupView);
-aim.addEventListener('input', configureRange);
+wind.addEventListener('change', refreshAim);
+aim.addEventListener('input', refreshAim);
+powerInput.addEventListener('input', () => applyAim({ angle: Number(aim.value), power: Number(powerInput.value) }));
+byId('auto-aim').addEventListener('click', () => { manualPower = undefined; aim.value = 0; refreshAim(); });
 advance.addEventListener('click', () => {
   if (!pending) return;
   if (pending.holed) {
@@ -211,13 +264,14 @@ advance.addEventListener('click', () => {
       type.value = 'chip';
     }
     aim.value = 0;
+    manualPower = undefined;
     setPlayControls(false);
     configureRange();
     setPhase('READY');
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=1.8.1').then(({ createRange }) => {
+import('./course.mjs?v=1.9').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
@@ -266,6 +320,8 @@ function animateMeter(time) {
 
 function begin(input) {
   controls.open = false;
+  toggleShape(false);
+  shotLive.hidden = true;
   mode = input;
   onTarget = false;
   swing = trackSwing();
@@ -338,8 +394,8 @@ function sample({ x, y }, time) {
   metric('contact', degrees(result.contact));
   if (mode === 'controller' || mode === 'touch') void pulse(mode === 'controller' ? gamepad : undefined, true);
   const hole = currentHole();
-  const shot = playStroke(result, { hole, from, club: clubs[club.value], type: shots[type.value],
-    lie: lie.value, aim: Number(aim.value), wind: Number(wind.value), strike });
+  const origin = from;
+  const shot = playStroke(result, setupForShot());
   lastShot = tracePoints;
   const miss = Math.abs(shot.lateral);
   const side = shot.lateral < 0 ? 'left' : 'right';
@@ -352,7 +408,14 @@ function sample({ x, y }, time) {
   outcome.classList.toggle('off-target', !shot.holed && miss > 3);
   byId('shot-context').textContent = `${clubs[club.value].name} · ${surfaces[lie.value].name}${!shot.putting && strikeLabel() !== 'Center' ? ` · ${strikeLabel()}` : ''}`;
   resetCamera.hidden = true;
-  range?.play(shot, () => { resetCamera.hidden = false; });
+  fullPath.hidden = !range;
+  const updateDistance = point => {
+    shotLive.hidden = false;
+    const readout = `${formatDistance(Math.hypot(point.x - origin.x, point.z - origin.z), shot.putting)} from start · ${formatDistance(distanceToPin(hole, point), shot.putting)} to pin`;
+    if (shotLive.textContent !== readout) shotLive.textContent = readout;
+  };
+  if (range) range.play(shot, () => { resetCamera.hidden = false; }, updateDistance);
+  else updateDistance(shot.finish);
   if (inRound()) {
     strokes++;
     pending = shot;
@@ -372,7 +435,7 @@ function sample({ x, y }, time) {
 }
 
 stick.addEventListener('pointerdown', event => {
-  if (pending || event.button !== 0 || pointer !== undefined || keys.size || drag || controllerSwing) return;
+  if (aimDrag || pending || event.button !== 0 || pointer !== undefined || keys.size || drag || controllerSwing) return;
   pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
   stick.setPointerCapture(pointer.id);
   begin(event.pointerType);
@@ -475,10 +538,7 @@ function useControllerButtons() {
   const actions = controllerActions(buttons, previousButtons);
   previousButtons = Array.from(buttons, button => button.pressed);
   if (swing || pointer !== undefined || drag || document.hidden) return;
-  if (actions.shape) {
-    shapePanel.open = !shapePanel.open;
-    if (shapePanel.open) shapePanel.querySelector('summary').focus();
-  }
+  if (actions.shape && !shapeButton.disabled) toggleShape(shapePanel.hidden);
   if (pending) {
     if (actions.advance) advance.click();
     return;
@@ -508,7 +568,8 @@ function pollController(time) {
   }
   gamepad = next;
   useControllerButtons();
-  if (gamepad && !pending && !pointer && !keys.size && !drag && (!swing || controllerSwing)) {
+  useAimStick(time);
+  if (gamepad && !aimDrag && !pending && !pointer && !keys.size && !drag && (!swing || controllerSwing)) {
     const point = rightStick(gamepad);
     if (!point.x && !point.y) {
       controllerArmed = true;
@@ -542,18 +603,32 @@ document.addEventListener('visibilitychange', () => {
 
 resetHole();
 
-// Drag on the course to steer the ground aim cursor.
-let aimDrag;
-document.querySelector('.range').addEventListener('pointerdown', event => {
-  if (event.button !== 0 || event.target.closest('#pad,button,select,details,.report,.controls')) return;
-  aimDrag = { id: event.pointerId, x: event.clientX, aim: Number(aim.value) };
+function useAimStick(time) {
+  const seconds = Math.min(0.04, (time - (aimStickTime ?? time)) / 1000);
+  aimStickTime = time;
+  if (!gamepad || pending || swing || pointer !== undefined || drag || aimDrag || controls.open || document.hidden) return;
+  const point = readStick(gamepad, 0, 0.18);
+  if (!point.x && !point.y) return;
+  if (!shapePanel.hidden) {
+    if (!byId('strike').disabled) setStrike(strike.x + point.x * seconds * 1.7, strike.y + point.y * seconds * 1.7);
+    return;
+  }
+  const target = stickTarget({ angle: Number(aim.value), power: manualPower ?? targetPower }, point, seconds);
+  applyAim({ angle: target.angle, power: point.y ? target.power : undefined });
+}
+
+aimSurface.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || aimDrag || pending || swing || pointer !== undefined || drag) return;
+  aimDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, angle: Number(aim.value), power: manualPower ?? targetPower };
+  aimSurface.setPointerCapture(event.pointerId);
 });
-document.querySelector('.range').addEventListener('pointermove', event => {
+aimSurface.addEventListener('pointermove', event => {
   if (event.pointerId !== aimDrag?.id) return;
-  const width = document.querySelector('.range').clientWidth;
-  aim.value = String(Math.max(-35, Math.min(35, aimDrag.aim + (event.clientX - aimDrag.x) / width * 70)));
-  aim.dispatchEvent(new Event('input'));
+  const dy = event.clientY - aimDrag.y;
+  const target = dragTarget(aimDrag, event.clientX - aimDrag.x, dy, aimSurface.clientWidth, Math.min(480, aimSurface.clientHeight));
+  aimDrag.vertical ||= Math.abs(dy) > 6;
+  applyAim({ angle: target.angle, power: aimDrag.vertical ? target.power : undefined });
 });
-document.querySelector('.range').addEventListener('pointerup', event => {
+aimSurface.addEventListener('lostpointercapture', event => {
   if (event.pointerId === aimDrag?.id) aimDrag = undefined;
 });

@@ -43,16 +43,24 @@ export function createRange(host) {
   const aimMarker = new THREE.Group();
   const aimRing = mesh(new THREE.RingGeometry(1.4, 1.8, 32), 0xffe076, 0, 0.17, 0, true, aimMarker);
   aimRing.rotation.x = -Math.PI / 2;
-  const aimSpike = mesh(new THREE.ConeGeometry(0.28, 1.5, 10), 0xffe076, 0, 0.75, 0, true, aimMarker);
+  mesh(new THREE.ConeGeometry(0.28, 1.5, 10), 0xffe076, 0, 0.75, 0, true, aimMarker);
   scene.add(aimMarker);
   const slopeGrid = new THREE.Group();
-  const arrowGeometry = new THREE.ConeGeometry(0.22, 1, 6);
-  const arrowMaterial = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
-  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
-    const arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
-    arrow.position.set(i * 3.4, 0.18, j * 3.4);
-    slopeGrid.add(arrow);
+  const grid = new THREE.GridHelper(20, 10, 0xf4fbe4, 0xf4fbe4);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.29;
+  slopeGrid.add(grid);
+  const flow = new THREE.Group();
+  const downhill = new THREE.Vector3();
+  const bead = new THREE.SphereGeometry(0.095, 8, 6);
+  const beadMaterial = new THREE.MeshBasicMaterial({ color: 0xffed91 });
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
+    const dot = new THREE.Mesh(bead, beadMaterial);
+    dot.userData.anchor = new THREE.Vector3(i * 2, 0.08, j * 2);
+    dot.position.copy(dot.userData.anchor);
+    flow.add(dot);
   }
+  slopeGrid.add(flow);
   slopeGrid.visible = false;
   scene.add(slopeGrid);
 
@@ -97,7 +105,8 @@ export function createRange(host) {
   const ball = mesh(new THREE.SphereGeometry(0.65, 16, 10), 0xffffff, 0, 0.38, 0, true);
   const landing = turf(new THREE.RingGeometry(2, 2.45, 32), 0xffe28d, 0, 0.16, 0);
   landing.visible = false;
-  const points = new Float32Array(65 * 3);
+  const flightSteps = 64, rollSteps = 24;
+  const points = new Float32Array((flightSteps + rollSteps + 1) * 3);
   const trail = new THREE.BufferGeometry();
   trail.setAttribute('position', new THREE.BufferAttribute(points, 3));
   trail.setDrawRange(0, 0);
@@ -105,17 +114,17 @@ export function createRange(host) {
   arc.frustumCulled = false;
   scene.add(arc);
   host.append(renderer.domElement);
-  let frame, chaseEnabled;
+  let frame, chaseEnabled, flightBounds, overview, gridFrame;
   const lookAt = new THREE.Vector3();
 
   function render() { renderer.render(scene, camera); }
   function positionCamera() {
     if (!view) return;
-    const { hole, from, putting, aim } = view;
-    const bearing = Math.atan2(-from.x, hole.length + from.z) + aim * Math.PI / 180;
-    const dx = Math.sin(bearing), dz = -Math.cos(bearing);
+    const { from, putting, bearing, pinBearing, distance } = view;
+    const heading = pinBearing + (bearing - pinBearing) * 0.70;
+    const dx = Math.sin(heading), dz = -Math.cos(heading);
     const behind = putting ? 6 : 38;
-    const look = putting ? Math.min(10, Math.max(2, Math.hypot(from.x, from.z + hole.length))) : 89;
+    const look = putting ? Math.max(2, Math.min(14, distance * 0.75)) : Math.max(35, distance * 0.65);
     camera.position.set(from.x - dx * behind, putting ? 4.4 : 22, from.z - dz * behind);
     lookAt.set(from.x + dx * look, putting ? 0 : 9, from.z + dz * look);
     camera.lookAt(lookAt);
@@ -125,18 +134,26 @@ export function createRange(host) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    render();
+    if (overview) frameShot();
+    else render();
   }
   resize();
   new ResizeObserver(resize).observe(host);
 
-  function play(shot, onChase) {
+  function play(shot, onChase, onPosition) {
     chaseEnabled = true;
+    overview = false;
+    aimMarker.visible = false;
     let chasing = false;
     cancelAnimationFrame(frame);
-    for (let i = 0; i <= 64; i++) {
-      const { x, y, z } = shot.putting ? shot.ground(i / 64) : shot.at(i / 64);
-      points.set([x, y, z], i * 3);
+    const steps = shot.putting ? rollSteps : flightSteps + rollSteps;
+    flightBounds = new THREE.Box3();
+    const vector = new THREE.Vector3();
+    for (let i = 0; i <= steps; i++) {
+      const point = shot.putting ? shot.ground(i / rollSteps) : i <= flightSteps
+        ? shot.at(i / flightSteps) : shot.ground((i - flightSteps) / rollSteps);
+      points.set([point.x, point.y, point.z], i * 3);
+      flightBounds.expandByPoint(vector.set(point.x, point.y, point.z));
     }
     trail.attributes.position.needsUpdate = true;
     positionCamera();
@@ -155,8 +172,9 @@ export function createRange(host) {
       const elapsed = reducedMotion.matches ? duration : Math.min(duration, now - start);
       const t = Math.min(1, elapsed / 1500);
       const roll = Math.min(1, Math.max(0, (elapsed - 1500) / 450));
-      const progress = shot.putting ? 1 - (1 - elapsed / duration) ** 2 : t;
-      const point = shot.putting ? shot.ground(progress) : roll > 0 ? shot.ground(1 - (1 - roll) ** 2) : shot.at(t);
+      const rollout = 1 - (1 - roll) ** 2;
+      const progress = 1 - (1 - elapsed / duration) ** 2;
+      const point = shot.putting ? shot.ground(progress) : roll > 0 ? shot.ground(rollout) : shot.at(t);
       ball.position.set(point.x, elapsed === duration && shot.holed ? -0.10 : point.y, point.z);
       if (!shot.putting && chaseEnabled && t > 0.5) {
         if (!chasing) {
@@ -171,17 +189,22 @@ export function createRange(host) {
         camera.position.lerpVectors(teeCamera, chaseCamera, blend);
         camera.lookAt(lookAt.lerpVectors(teeLook, chaseLook, blend));
       }
-      trail.setDrawRange(0, Math.floor(progress * 64) + 1);
+      const traveled = shot.putting ? rollSteps * progress : flightSteps * t + rollSteps * rollout;
+      trail.setDrawRange(0, Math.floor(traveled) + 1);
+      onPosition(elapsed === duration ? shot.finish : point);
       landing.visible = !shot.putting && t === 1;
       render();
-      if (elapsed < duration) frame = requestAnimationFrame(animate);
+      frame = elapsed < duration ? requestAnimationFrame(animate) : undefined;
     }
     frame = requestAnimationFrame(animate);
   };
 
-  function configure(hole, surface, from, putting, aim) {
+  function configure(hole, surface, from, putting) {
     const key = hole.map;
-    view = { hole, from, putting, aim };
+    const pinBearing = Math.atan2(-from.x, hole.length + from.z);
+    view = { from, putting, pinBearing, bearing: pinBearing, distance: 1 };
+    flightBounds = undefined;
+    overview = false;
     if (terrain) terrain.visible = false;
     const config = maps[key];
     if (!terrainCache.has(key)) terrainCache.set(key, buildTerrain(key, config));
@@ -190,42 +213,82 @@ export function createRange(host) {
     terrain.scale.z = hole.length / 145;
     terrain.userData.green.scale.set(17, 14 / terrain.scale.z, 1);
     cup.position.z = pole.position.z = flag.position.z = -hole.length;
-    pole.scale.y = flag.scale.y = putting ? 0.42 : 1;
-    pole.position.y = putting ? 1.35 : 3.2;
-    flag.position.y = putting ? 2.25 : 5.35;
+    flag.position.y = putting ? 1.15 : 5.35;
+    flag.scale.set(putting ? 0.31 : 1, putting ? 0.30 : 1, 1);
+    flag.position.x = putting ? 0.55 : 1.8;
+    pole.scale.y = putting ? 0.21 : 1;
+    pole.position.y = putting ? 0.67 : 3.2;
     tee.position.set(from.x, 0.14, from.z);
     tee.visible = !putting && from.x === 0 && from.z === 0;
     ball.scale.setScalar(putting ? 0.27 : 1);
-    const bearing = Math.atan2(-from.x, hole.length + from.z) + aim * Math.PI / 180;
-    aimMarker.visible = !putting;
-    aimMarker.position.set(from.x + Math.sin(bearing) * 38, 0, from.z - Math.cos(bearing) * 38);
-    aimMarker.rotation.y = -bearing;
     slopeGrid.visible = putting && Boolean(hole.slope);
     if (slopeGrid.visible) {
       slopeGrid.position.set(0, 0.14, -hole.length);
-      const downhill = new THREE.Vector2(-hole.slope.x, -hole.slope.z);
-      const yaw = Math.atan2(downhill.x, downhill.y);
-      const magnitude = downhill.length();
-      for (const arrow of slopeGrid.children) {
-        arrow.rotation.set(Math.PI / 2, 0, 0);
-        arrow.rotateY(yaw);
-        arrow.scale.setScalar(0.55 + magnitude * 34);
-      }
+      downhill.set(-hole.slope.x, 0, -hole.slope.z);
+      animateGrid(0);
+      if (!gridFrame) gridFrame = requestAnimationFrame(animateGreen);
     }
     positionCamera();
     scene.background.setHex(config.sky);
     scene.fog.color.setHex(config.sky);
     tee.material.color.setHex(surface.color);
     cancelAnimationFrame(frame);
+    frame = undefined;
     trail.setDrawRange(0, 0);
     landing.visible = false;
     ball.position.set(from.x, putting ? 0.17 : 0.38, from.z);
     render();
   }
+  function animateGrid(time) {
+    const speed = 17 * downhill.length();
+    const direction = downhill.clone().normalize();
+    const step = time / 1000 * speed;
+    for (const dot of flow.children) dot.position.copy(dot.userData.anchor).addScaledVector(direction, (step % 1) * 1.5);
+  }
+  let gridTime = 0;
+  function animateGreen(time) {
+    gridFrame = undefined;
+    if (!slopeGrid.visible || reducedMotion.matches) return;
+    if (time - gridTime >= 45 && !frame && !document.hidden) {
+      animateGrid(time);
+      render();
+      gridTime = time;
+    }
+    gridFrame = requestAnimationFrame(animateGreen);
+  }
+  function setAim(bearing, distance) {
+    const { from, putting } = view;
+    view.bearing = bearing;
+    view.distance = distance;
+    aimMarker.position.set(from.x + Math.sin(bearing) * distance, 0, from.z - Math.cos(bearing) * distance);
+    aimMarker.scale.setScalar(putting ? 0.32 : Math.max(0.65, distance / 90));
+    aimMarker.visible = !frame;
+    if (!frame) resetCamera();
+    return !frame;
+  }
+  function frameShot() {
+    if (!flightBounds) return false;
+    chaseEnabled = false;
+    overview = true;
+    aimMarker.visible = false;
+    const center = flightBounds.getCenter(new THREE.Vector3());
+    const size = flightBounds.getSize(new THREE.Vector3());
+    const distance = Math.max(size.x / camera.aspect, size.z, 5) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    // Leave room above the line for shot results in portrait layouts.
+    const portrait = camera.aspect < 1;
+    const height = size.y + distance * (portrait ? 2.35 : 1.5);
+    const z = center.z - (portrait ? height * 0.16 : 0);
+    camera.position.set(center.x, height, z + 0.01);
+    camera.lookAt(center.x, 0, z);
+    render();
+    return true;
+  }
   function resetCamera() {
     chaseEnabled = false;
+    overview = false;
+    if (!frame) aimMarker.visible = true;
     positionCamera();
     render();
   }
-  return { configure, play, resetCamera };
+  return { configure, play, resetCamera, setAim, frameShot };
 }

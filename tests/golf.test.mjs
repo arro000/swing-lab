@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clubs, distanceToPin, holes, lieAt, playStroke, shots } from '../docs/golf.mjs';
+import { clubs, distanceToPin, holes, lieAt, playStroke, shotProfile, shots } from '../docs/golf.mjs';
 
 const clean = { transition: 100, rhythm: 240, path: 0, contact: 0 };
 const tee = { hole: holes[1], from: { x: 0, z: 0 }, club: clubs.driver, type: shots.normal, lie: 'fairway', aim: 0, wind: 0 };
@@ -44,6 +44,17 @@ test('green slope bends a putt and is ignored off the green', () => {
   const setup = { ...tee, from: { x: 0, z: -tee.hole.length + 8 }, club: clubs.putter, type: shots.putt, lie: 'green' };
   const putt = playStroke({ ...clean, transition: 30 }, setup);
   assert.equal(putt.holed, false);
-  assert.ok(putt.finish.x < -0.02, `slope bend: ${putt.finish.x}`);
+  assert.ok(putt.finish.x > 0.02, `slope bend: ${putt.finish.x}`);
   assert.equal(playStroke(clean, tee).finish.x, 0);
+});
+
+
+test('the aim range matches a clean swing for every club and supports partial chips', () => {
+  for (const [club, type] of [[clubs.driver, shots.normal], [clubs.iron, shots.punch], [clubs.wedge, shots.chip]]) {
+    const setup = { ...tee, club, type, lie: 'rough', wind: 2, aim: 30, strike: { x: 0.5, y: -0.6 } };
+    const profile = shotProfile(setup);
+    const partial = playStroke({ ...clean, transition: 10 }, setup);
+    assert.ok(Math.abs(partial.total - (profile.carry + profile.roll) / 10) < 1e-8);
+    assert.deepEqual(partial.at(1), partial.ground(0));
+  }
 });

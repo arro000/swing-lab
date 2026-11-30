@@ -1,4 +1,4 @@
-import { simulateShot, surfaces, TARGET_RHYTHM } from './swing.mjs?v=1.4';
+import { surfaces, swingEfficiency, TARGET_RHYTHM } from './swing.mjs?v=1.9';
 
 export const holes = [
   { map: 'pines', name: 'Pine Valley', par: 3, length: 145, width: 29, wind: [5, 0], slope: { x: 0.011, z: -0.018 } },
@@ -41,18 +41,29 @@ export function windAt(hole, from, aim, wind) {
     tail: wind * (east * Math.sin(bearing) + north * Math.cos(bearing)) };
 }
 
-export function playStroke(metrics, { hole, from, club, type, lie, aim, wind, strike = { x: 0, y: 0 } }) {
+export function shotProfile({ hole, from, club, type, lie, aim, wind, strike = { x: 0, y: 0 } }) {
   const putting = club === clubs.putter;
   const { bearing, cross, tail } = windAt(hole, from, aim, wind);
-  const base = simulateShot(metrics);
-  // Positive vertical strike is backspin; a strike above center adds topspin.
   const spin = putting ? 0 : strike.y;
   const apex = type.height * (1 + spin * 0.32);
   const air = putting ? 0 : apex * Math.sqrt(club.yards / 145);
-  const carry = putting ? 0 : Math.max(1, base.carry / 145 * maxYards(club, type, lie) * (1 + tail * air * 0.012) * (1 - spin * 0.075));
-  const roll = putting ? maxYards(club, type, lie, distanceToPin(hole, from)) * Math.min(1, metrics.transition / 100) * (1 - Math.min(0.1, Math.abs(metrics.rhythm - TARGET_RHYTHM) / 1800))
+  const downhill = hole.slope && lie === 'green' ? { x: -hole.slope.x, z: -hole.slope.z } : { x: 0, z: 0 };
+  const carry = putting ? 0 : maxYards(club, type, lie) * (1 + tail * air * 0.012) * (1 - spin * 0.075);
+  const roll = putting
+    ? maxYards(club, type, lie, distanceToPin(hole, from)) * (1 + 8 * (downhill.x * Math.sin(bearing) - downhill.z * Math.cos(bearing)))
     : carry * surfaces[lie].roll * type.roll * (1 - spin * 0.62);
-  const lateral = (base.lateral / Math.max(1, base.carry)) * (carry + roll) * (putting ? 0.48 : 1);
+  return { putting, bearing, cross, apex, air, downhill, carry, roll };
+}
+
+export function playStroke(metrics, setup) {
+  const { hole, from, club, strike = { x: 0 } } = setup;
+  const profile = shotProfile(setup);
+  const { putting, bearing, cross, apex, air, downhill } = profile;
+  const power = Math.max(0, Math.min(putting ? 1 : 1.12, metrics.transition / 100));
+  const quality = putting ? 1 - Math.min(0.1, Math.abs(metrics.rhythm - TARGET_RHYTHM) / 1800) : swingEfficiency(metrics);
+  const carry = profile.carry * power * quality;
+  const roll = profile.roll * power * quality;
+  const lateral = (metrics.contact * 0.012 - metrics.path * 0.004) * (carry + roll) * (putting ? 0.48 : 1);
   const world = (forward, side, y) => ({
     x: from.x + Math.sin(bearing) * forward + Math.cos(bearing) * side,
     z: from.z - Math.cos(bearing) * forward + Math.sin(bearing) * side,
@@ -63,16 +74,25 @@ export function playStroke(metrics, { hole, from, club, type, lie, aim, wind, st
   const curve = putting ? 0 : strike.x * carry * 0.10;
   const at = t => world(carry * t, (putting ? 0 : lateral * (0.55 * t + 0.45 * t * t)) + (drift + curve) * t * t,
     height + club.loft * apex * carry * t * (1 - t));
-  const slopeBend = putting && hole.slope ? hole.slope.x * roll * 0.9 : 0;
+  const slopeBend = putting ? (downhill.x * Math.cos(bearing) + downhill.z * Math.sin(bearing)) * roll * 2.2 : 0;
   const ground = t => world(carry + roll * t, lateral * (putting ? t : 1) + drift + curve + slopeBend * t * t, height);
-  const startRoll = ground(0);
   const end = ground(1);
-  const dx = end.x - startRoll.x;
-  const dz = end.z - startRoll.z;
-  const closest = Math.max(0, Math.min(1, (-startRoll.x * dx - (startRoll.z + hole.length) * dz) / (dx * dx + dz * dz || 1)));
-  const capture = distanceToPin(hole, ground(closest)) <= (putting ? 0.30 : 0.17)
-    && roll * (1 - closest) <= (putting ? 1.6 : 0.65);
+  // Test the actual curved roll in short segments rather than its start/end chord.
+  let closest = 0;
+  let gap = Infinity;
+  let previous = ground(0);
+  const segments = putting ? 24 : 1;
+  for (let i = 1; i <= segments; i++) {
+    const next = ground(i / segments);
+    const dx = next.x - previous.x, dz = next.z - previous.z;
+    const fraction = Math.max(0, Math.min(1, (-previous.x * dx - (previous.z + hole.length) * dz) / (dx * dx + dz * dz || 1)));
+    const t = (i - 1 + fraction) / segments;
+    const distance = distanceToPin(hole, ground(t));
+    if (distance < gap) { closest = t; gap = distance; }
+    previous = next;
+  }
+  const capture = gap <= (putting ? 0.30 : 0.17) && roll * (1 - closest) <= (putting ? 1.6 : 0.65);
   const finish = capture ? { x: 0, z: -hole.length } : end;
   return { at, ground: t => ground(t * (capture ? closest : 1)), finish, holed: capture,
-    carry, total: carry + roll * (capture ? closest : 1), lateral: lateral + drift + curve, putting };
+    carry, total: carry + roll * (capture ? closest : 1), lateral: lateral + drift + curve + slopeBend, putting };
 }

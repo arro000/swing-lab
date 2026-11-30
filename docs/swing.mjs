@@ -63,11 +63,15 @@ export function gradeSwing({ path, contact, rhythm, transition }, target = 100) 
   };
 }
 
-// shortcut: a tuned practice trajectory, not aerodynamics; revisit if club or wind controls are added.
-export function simulateShot({ transition, rhythm, path, contact }, surface = surfaces.fairway) {
+export function swingEfficiency({ rhythm, contact }) {
   const tempoError = Math.min(0.35, Math.abs(rhythm - TARGET_RHYTHM) / 1000);
   const impactError = Math.min(0.30, Math.abs(contact) / 130);
-  const carry = Math.round(145 * Math.max(0.28, Math.min(1.12, transition / 100)) * (1 - tempoError) * (1 - impactError) * surface.carry);
+  return (1 - tempoError) * (1 - impactError);
+}
+
+// shortcut: a tuned practice trajectory, not aerodynamics; revisit if club or wind controls are added.
+export function simulateShot({ transition, rhythm, path, contact }, surface = surfaces.fairway) {
+  const carry = Math.round(145 * Math.max(0.28, Math.min(1.12, transition / 100)) * swingEfficiency({ rhythm, contact }) * surface.carry);
   const lateral = Math.round(carry * (contact * 0.012 - path * 0.004));
   const launch = lateral * 0.45 + path * carry * 0.003;
   return {

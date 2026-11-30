@@ -1,12 +1,14 @@
 import { clampStick } from './swing.mjs?v=1.3';
 
-export function rightStick(gamepad) {
-  const [x, y] = gamepad.axes.slice(2, 4);
+export function readStick(gamepad, index, deadzone) {
+  const [x, y] = gamepad.axes.slice(index, index + 2);
   const length = Math.hypot(x, y);
-  if (!Number.isFinite(length) || length <= 0.10) return { x: 0, y: 0 };
-  const scale = (length - 0.10) / (length * 0.90);
+  if (!Number.isFinite(length) || length <= deadzone) return { x: 0, y: 0 };
+  const scale = (length - deadzone) / (length * (1 - deadzone));
   return clampStick(x * scale, y * scale);
 }
+
+export const rightStick = gamepad => readStick(gamepad, 2, 0.10);
 
 export async function pulse(gamepad, impact) {
   const actuator = gamepad?.vibrationActuator;
