@@ -1,5 +1,5 @@
 import { clubs, distanceToPin, holes, lieAt, maxYards, playStroke, shots, windAt } from './golf.mjs?v=1.6';
-import { controllerActions, pulse, rightStick } from './controller.mjs?v=1.8';
+import { controllerActions, pulse, rightStick } from './controller.mjs?v=1.8.1';
 import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.5';
 
 const byId = id => document.getElementById(id);
@@ -217,7 +217,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=1.8').then(({ createRange }) => {
+import('./course.mjs?v=1.8.1').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
