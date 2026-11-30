@@ -4,10 +4,10 @@ export const TARGET_RHYTHM = 240;
 export const contactDepth = 0.84;
 
 export const surfaces = {
-  fairway: { name: 'Fairway', carry: 1, roll: 0.055, window: 14 },
-  green: { name: 'Green', carry: 1, roll: 0.075, window: 12 },
-  rough: { name: 'Heavy rough', carry: 0.78, roll: 0.025, window: 10 },
-  sand: { name: 'Bunker', carry: 0.56, roll: 0.015, window: 7 },
+  fairway: { name: 'Fairway', carry: 1, roll: 0.055, window: 16 },
+  green: { name: 'Green', carry: 1, roll: 0.075, window: 14 },
+  rough: { name: 'Heavy rough', carry: 0.78, roll: 0.025, window: 12 },
+  sand: { name: 'Bunker', carry: 0.56, roll: 0.015, window: 9 },
 };
 
 export function clampStick(x, y) {

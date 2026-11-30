@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101a21">
   <meta name="description" content="An unofficial swing-stick trainer for PGA TOUR 2K25 players.">
   <title>Swing Lab — Practice Range</title>
-  <link rel="stylesheet" href="style.css?v=2.1">
-  <script type="module" src="app.mjs?v=2.1"></script>
+  <link rel="stylesheet" href="style.css?v=2.2">
+  <script type="module" src="app.mjs?v=2.2"></script>
 </head>
 <body>
   <main>
@@ -34,9 +34,14 @@
       </div>
     </details>
     <section class="range" aria-label="Practice range">
-      <div id="course" class="course" aria-hidden="true"></div>
+      <div id="course" class="course" aria-hidden="true"><span id="preview-marker" hidden></span></div>
       <div id="aim-surface" class="aim-surface" aria-hidden="true"></div>
-      <header class="scorebug"><h1>Swing Lab</h1><span id="hole-info">Practice · 145 yd</span><span id="round-score"></span></header>
+      <header class="scorebug">
+        <h1>Swing Lab</h1>
+        <div class="course-line"><strong id="course-name">Pine Valley</strong><span id="par">Par 3</span></div>
+        <div class="score-line"><span id="hole-info">Practice</span><span id="pin-distance">133 m to pin</span></div>
+        <span id="round-score"></span>
+      </header>
       <div id="wind-hud" class="wind-hud" aria-label="Wind">
         <svg viewBox="-27 -27 54 54" aria-hidden="true">
           <circle class="meter-track" r="23"/><circle id="wind-fill" class="meter-fill" r="23" pathLength="100" transform="rotate(-90)"/>
@@ -69,8 +74,7 @@
       </section>
       <p id="shot-live" class="shot-live" hidden></p>
       <div class="quick-controls" aria-label="Quick shot controls">
-        <div class="quick-left">
-          <div class="shape">
+            <div class="shape">
             <button id="shape" type="button" aria-expanded="false" aria-controls="shape-panel">Shot shape <kbd>L1</kbd></button>
             <div id="shape-panel" class="shape-panel" hidden>
           <fieldset id="strike" class="strike">
@@ -80,11 +84,6 @@
           </fieldset>
             </div>
           </div>
-          <div class="quick-selects">
-          <label><span>Shot <kbd>← →</kbd></span><select id="shot"></select></label>
-          <label><span>Club <kbd>↑ ↓</kbd></span><select id="club"></select></label>
-          </div>
-        </div>
         <button id="reset-camera" type="button" hidden>↶ Reset camera</button>
         <div class="shot-actions">
           <button id="shot-pill" type="button" hidden>Last shot</button>
@@ -93,6 +92,7 @@
       </div>
     </section>
     <section class="dock" aria-label="Swing controls">
+      <div class="swing-status">
       <div id="power-meter" class="power-meter" aria-label="Shot power">
         <svg viewBox="-51 -51 102 102" aria-hidden="true">
           <circle class="meter-track" r="42"/>
@@ -102,9 +102,20 @@
         </svg>
         <div class="power-value" aria-hidden="true"><strong id="power">0%</strong><span>POWER</span></div>
       </div>
-      <p id="phase" role="status">READY</p>
-      <div class="shot-setup"><p id="shot-hud"></p><p id="lie-hud"></p></div>
-      <p id="hint">Drag the field to aim.<br>Pull down, then up to swing.</p>
+        <p id="phase" role="status">READY</p>
+      </div>
+      <p id="hint">Drag to aim. Pull down, then up to swing.</p>
+      <div class="shot-card">
+        <div class="shot-readout">
+          <div><div class="hud-label">Shot preview</div><output id="shot-hud"></output> <span id="shot-meta"></span></div>
+          <div class="target-readout"><div class="hud-label">Target power</div><output id="target-power"></output></div>
+        </div>
+        <p id="lie-hud"></p>
+        <div class="quick-selects">
+          <label><span>Club <kbd aria-hidden="true">↑↓</kbd></span><select id="club"></select></label>
+          <label><span>Shot <kbd aria-hidden="true">←→</kbd></span><select id="shot"></select></label>
+        </div>
+      </div>
       <span id="keyboard-hint" hidden>Hold Down to pull back, then Up to swing. Left and Right steer.</span>
     </section>
     <div id="field" class="field">
@@ -115,11 +126,12 @@
             <path d="M0 75V-75" class="guide"/>
             <circle cy="67.2" r="8" class="back-target"/>
             <path d="M-67.2 0 A67.2 67.2 0 0 1 67.2 0" class="acceptance-track"/>
+            <path id="acceptance-zone"/>
             <path id="acceptance" class="acceptance"/>
           </svg>
           <span id="thumb" class="thumb" aria-hidden="true"></span>
         </button>
-        <button id="grip" class="grip" type="button" aria-label="Move stick with arrow keys" title="Drag or use arrow keys to move the stick">⠿</button>
+        <button id="grip" class="grip" type="button" aria-label="Move swing stick" title="Drag or use arrow keys to move the stick">⠿</button>
       </div>
     </div>
   </main>

@@ -149,3 +149,13 @@ test('a large off-arc swing disperses to the same side and loses distance', () =
   assert.equal(run(10, 0).mishit, false);
   assert.equal(playStroke({ ...clean, contact: 10 }, { ...tee, lie: 'sand' }, () => .5).mishit, true);
 });
+
+
+test('the expanded bag changes reach and lets the round pick an intermediate iron', () => {
+  assert.equal(Object.keys(clubs).length, 15);
+  const woods = [clubs.driver, clubs.wood3, clubs.wood5, clubs.hybrid4];
+  const carries = woods.map(club => playStroke(clean, { ...tee, club }).carry);
+  assert.ok(carries.every((carry, i) => !i || carry < carries[i - 1]));
+  const hole = { ...tee.hole, length: 165 };
+  assert.equal(recommendShot({ ...tee, hole }).club, 'iron6');
+});

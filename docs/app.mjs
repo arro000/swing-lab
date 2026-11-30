@@ -1,8 +1,8 @@
-import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.1';
-import { clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shots, windAt } from './golf.mjs?v=2.1';
-import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.1';
-import { clampStick, contactDepth, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.1';
-import { layoutFor } from './terrain.mjs?v=2.1';
+import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.2';
+import { clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shots, windAt } from './golf.mjs?v=2.2';
+import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.2';
+import { clampStick, contactDepth, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.2';
+import { layoutFor } from './terrain.mjs?v=2.2';
 
 const byId = id => document.getElementById(id);
 const [field, pad, stick, thumb, grip, lock, phase, trace, map, lie, report, charge, replay] =
@@ -31,9 +31,15 @@ byId('haptics').addEventListener('click', async () => {
   device.textContent = `${current ? 'Controller rumble' : 'Phone vibration'} ${success ? 'sent.' : 'unavailable here.'}`;
 });
 const [modeSelect, club, type, wind, aim, advance] = ['mode', 'club', 'shot', 'wind', 'aim', 'advance'].map(byId);
-for (const [select, options] of [[club, clubs], [type, shots]]) {
-  for (const [key, option] of Object.entries(options)) select.add(new Option(option.name, key));
+for (const [key, item] of Object.entries(clubs)) {
+  if (club.lastElementChild?.label !== item.group) {
+    const group = document.createElement('optgroup');
+    group.label = item.group;
+    club.append(group);
+  }
+  club.lastElementChild.append(new Option(item.name, key));
 }
+for (const [key, shot] of Object.entries(shots)) type.add(new Option(shot.name, key));
 const powerMeter = byId('power-meter');
 const shapeButton = byId('shape');
 const shapePanel = byId('shape-panel');
@@ -127,11 +133,11 @@ function updateWind({ hole, from, aim, wind }, putting) {
 }
 
 function acceptanceArc(window) {
-  const y = 80 * contactDepth;
+  const r = 80 * contactDepth;
   const angle = window * Math.PI / 180;
-  const x = y * Math.tan(angle);
-  const r = y / Math.cos(angle);
-  return `M${-x},${-y} A${r},${r} 0 0 1 ${x},${-y}`;
+  const x = (r * Math.sin(angle)).toFixed(2);
+  const y = (-r * Math.cos(angle)).toFixed(2);
+  return `M-${x},${y} A${r},${r} 0 0 1 ${x},${y}`;
 }
 
 function refreshAim() {
@@ -145,14 +151,19 @@ function refreshAim() {
   byId('aim-value').textContent = angle ? `${Math.abs(angle)}° ${angle < 0 ? 'L' : 'R'}` : 'Straight';
   byId('aim-power-value').textContent = `${power}%`;
   byId('timing-mark').setAttribute('r', String(42 * power / 100));
-  byId('shot-hud').textContent = `Preview ${formatDistance(shot.total, shot.putting)}${shot.water ? ' · Water' : ''}`;
-  const lieEffect = shot.putting ? 'Putt' : `${Math.round(surface.carry * 100)}% carry`;
-  byId('lie-hud').textContent = `${surface.name} · ${lieEffect} · ${power}% power`;
+  const distance = shot.putting ? `${(shot.total * 3).toFixed(1)} ft` : `${Math.round(shot.total)} yd`;
+  byId('shot-hud').textContent = distance;
+  byId('shot-meta').textContent = shot.water ? 'Water hazard' : `${(shot.total * .9144).toFixed(shot.putting ? 1 : 0)} m`;
+  byId('shot-meta').classList.toggle('off-target', shot.water);
+  const lieName = inRound() && !from.x && !from.z ? 'Tee box' : surface.name;
+  byId('lie-hud').textContent = shot.putting ? lieName : `${lieName} · ${Math.round(surface.carry * 100)}% carry`;
+  byId('target-power').textContent = `${power}%`;
+  byId('acceptance-zone').setAttribute('d', `${acceptanceArc(surface.window)} L0,0 Z`);
   byId('acceptance').setAttribute('d', acceptanceArc(surface.window));
   stick.setAttribute('aria-description', `Swing acceptance: plus or minus ${surface.window} degrees.`);
   updateWind(setup, shot.putting);
   if (range && !pending) {
-    range.setAim(bearing, shot);
+    range.setAim(bearing, shot, distance);
     resetCamera.hidden = true;
     shotLive.hidden = true;
   }
@@ -174,8 +185,10 @@ function setupView() {
   byId('strike').disabled = putting || Boolean(pending);
   shapeButton.disabled = putting || Boolean(pending);
   if (shapeButton.disabled) toggleShape(false);
-  const course = inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : hole.name;
-  byId('hole-info').textContent = `${course} · ${(distance * 0.9144).toFixed(putting ? 1 : 0)} m to pin`;
+  byId('hole-info').textContent = inRound() ? `Hole ${holeIndex + 1} / ${holes.length}` : puttingPractice() ? 'Putting practice' : 'Practice';
+  byId('course-name').textContent = hole.name;
+  byId('par').textContent = `Par ${hole.par}`;
+  byId('pin-distance').textContent = `${(distance * .9144).toFixed(putting ? 1 : 0)} m to pin`;
   const running = cards.reduce((sum, score, index) => sum + score - holes[index].par, 0);
   byId('round-score').textContent = inRound() ? `${scoreLabel(running)} · ${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}` : '';
   if (!pending) refreshAim();
@@ -304,7 +317,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=2.1').then(({ createRange }) => {
+import('./course.mjs?v=2.2').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });

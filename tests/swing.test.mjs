@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { controllerActions, rightStick } from '../docs/controller.mjs';
-import { clampStick, gradeSwing, simulateShot, surfaces, trackSwing } from '../docs/swing.mjs';
+import { clampStick, gradeSwing, simulateShot, surfaces, swingMiss, trackSwing } from '../docs/swing.mjs';
 
 test('a stationary backswing charges to 100%; the release locks power and measures rhythm', () => {
   const swing = trackSwing();
@@ -66,4 +66,11 @@ test('a diagonal downswing can miss the acceptance arc and still produce contact
   const result = swing.sample({ x: .8, y: -.6 }, 1020);
   assert.ok(result.contact > 35);
   assert.ok(Math.abs(Math.hypot(result.impact.x, result.impact.y) - .84) < .00001);
+});
+
+
+test('the wider fairway arc accepts 15 degrees but a bunker still penalizes it', () => {
+  const swing = { contact: 15, path: 0 };
+  assert.equal(swingMiss(swing, 'fairway', () => .5).mishit, false);
+  assert.equal(swingMiss(swing, 'sand', () => .5).mishit, true);
 });

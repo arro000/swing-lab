@@ -1,6 +1,6 @@
-import { lieAt, slopeAt, surfaceHeight } from './terrain.mjs?v=2.1';
+import { lieAt, slopeAt, surfaceHeight } from './terrain.mjs?v=2.2';
 export { lieAt };
-import { surfaces, swingEfficiency, swingMiss, TARGET_RHYTHM } from './swing.mjs?v=2.1';
+import { surfaces, swingEfficiency, swingMiss, TARGET_RHYTHM } from './swing.mjs?v=2.2';
 
 export const holes = [
   { map: 'pines', name: 'Pine Valley', par: 3, length: 145, width: 29, wind: [5, 0], slope: { x: 0.011, z: -0.018 } },
@@ -8,10 +8,21 @@ export const holes = [
   { map: 'desert', name: 'Desert Ridge', par: 5, length: 465, width: 23, wind: [7, -5], slope: { x: 0.008, z: 0.016 } },
 ];
 export const clubs = {
-  driver: { name: 'Driver', yards: 245, loft: 0.55 },
-  iron: { name: '7 Iron', yards: 145, loft: 0.68 },
-  wedge: { name: 'Sand Wedge', yards: 85, loft: 1.0 },
-  putter: { name: 'Putter', yards: 26, loft: 0 },
+  driver: { name: 'Driver', yards: 245, loft: .55, group: 'Woods & hybrid' },
+  wood3: { name: '3 Wood', yards: 225, loft: .58, group: 'Woods & hybrid' },
+  wood5: { name: '5 Wood', yards: 207, loft: .62, group: 'Woods & hybrid' },
+  hybrid4: { name: '4 Hybrid', yards: 192, loft: .65, group: 'Woods & hybrid' },
+  iron4: { name: '4 Iron', yards: 180, loft: .59, group: 'Irons' },
+  iron5: { name: '5 Iron', yards: 168, loft: .62, group: 'Irons' },
+  iron6: { name: '6 Iron', yards: 156, loft: .65, group: 'Irons' },
+  iron: { name: '7 Iron', yards: 145, loft: .68, group: 'Irons' },
+  iron8: { name: '8 Iron', yards: 134, loft: .74, group: 'Irons' },
+  iron9: { name: '9 Iron', yards: 122, loft: .80, group: 'Irons' },
+  pitching: { name: 'Pitching Wedge', yards: 108, loft: .87, group: 'Wedges' },
+  gap: { name: 'Gap Wedge', yards: 96, loft: .94, group: 'Wedges' },
+  wedge: { name: 'Sand Wedge', yards: 85, loft: 1, group: 'Wedges' },
+  lob: { name: 'Lob Wedge', yards: 70, loft: 1.11, group: 'Wedges' },
+  putter: { name: 'Putter', yards: 26, loft: 0, group: 'Putter' },
 };
 export const shots = {
   normal: { name: 'Normal', distance: 1, height: 1, roll: 1 },
@@ -156,11 +167,14 @@ export function recommendShot(setup) {
   if (setup.lie === 'green') return { club: 'putter', type: 'putt', aim: 0 };
   const distance = distanceToPin(setup.hole, setup.from);
   const options = [['wedge', 'chip'], ['wedge', 'flop'], ['wedge', 'normal']];
-  if (setup.lie !== 'sand') options.push(['iron', 'normal'], ['driver', 'normal']);
+  if (setup.lie !== 'sand') {
+    const bag = Object.keys(clubs).reverse();
+    options.push(...bag.filter(club => club !== 'wedge' && club !== 'putter').map(club => [club, 'normal']));
+  }
   let best = -Infinity, choice;
   for (const [club, type] of options) {
     // Try either side on long shots: the straight line to the pin can cross a hazard or miss a dogleg.
-    const angles = distance > 150 && (club === 'driver' || club === 'iron') ? [0, -12, 12] : [0];
+    const angles = distance > 150 && clubs[club].yards >= 145 ? [0, -12, 12] : [0];
     for (const aim of angles) {
       const trial = { ...setup, aim, club: clubs[club], type: shots[type] };
       const shot = previewStroke(trial, 100);

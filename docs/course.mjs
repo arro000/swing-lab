@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 
-import { ballLift } from './golf.mjs?v=2.1';
-import { buildLandscape, createSky } from './landscape.mjs?v=2.1';
-import { heightAt, layoutFor, slopeAt, surfaceHeight, waterAt } from './terrain.mjs?v=2.1';
+import { ballLift } from './golf.mjs?v=2.2';
+import { buildLandscape, createSky } from './landscape.mjs?v=2.2';
+import { heightAt, layoutFor, slopeAt, surfaceHeight, waterAt } from './terrain.mjs?v=2.2';
 
 export function createRange(host) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -120,10 +120,24 @@ export function createRange(host) {
   host.append(renderer.domElement);
   let frame, chaseEnabled, flightBounds, overview, gridFrame;
   const lookAt = new THREE.Vector3();
+  const marker = host.querySelector('#preview-marker');
+  const projected = new THREE.Vector3();
+  function positionMarker() {
+    marker.hidden = !previewArc.visible;
+    if (marker.hidden) return;
+    projected.copy(aimMarker.position);
+    projected.y += aimMarker.scale.y * 2.2;
+    projected.project(camera);
+    marker.hidden = projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > .78 || Math.abs(projected.y) > .85;
+    if (marker.hidden) return;
+    marker.style.left = `${(projected.x + 1) * 50}%`;
+    marker.style.top = `${(1 - projected.y) * 50}%`;
+  }
 
   function render() {
     sky.position.copy(camera.position);
     renderer.render(scene, camera);
+    positionMarker();
   }
   function positionCamera() {
     if (!view) return;
@@ -282,7 +296,7 @@ export function createRange(host) {
     }
     gridFrame = requestAnimationFrame(animateGreen);
   }
-  function setAim(bearing, shot) {
+  function setAim(bearing, shot, label) {
     const { from, putting } = view;
     cancelAnimationFrame(frame);
     frame = undefined;
@@ -308,6 +322,7 @@ export function createRange(host) {
     forecast.setDrawRange(0, count);
     previewArc.material.dashSize = Math.max(.13, length / 42);
     previewArc.material.gapSize = previewArc.material.dashSize * .6;
+    marker.textContent = shot.water ? `${label} · Water` : label;
     previewArc.visible = aimMarker.visible = true;
     resetCamera();
   }
