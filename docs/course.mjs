@@ -1,5 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
 
+const maps = {
+  pines: { sky: 0xaad1e8, rough: 0x56764d, stripe: [0x8cad65, 0x80a35c], sand: 0xe8d5a7, seed: 739, width: 29, trees: 144 },
+  dunes: { sky: 0x96c9e2, rough: 0xb7a978, stripe: [0x8fa758, 0x81994d], sand: 0xe9d4a1, seed: 117, width: 34, trees: 36 },
+  desert: { sky: 0xf2c596, rough: 0xb07049, stripe: [0x8d9c58, 0x7e9051], sand: 0xeeb979, seed: 381, width: 23, trees: 48 },
+};
+
 export function createRange(host) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -13,53 +19,63 @@ export function createRange(host) {
   sun.position.set(-50, 75, -35);
   scene.add(sun);
 
-  function mesh(geometry, color, x, y, z, flat = false) {
+  function mesh(geometry, color, x, y, z, flat = false, parent = scene) {
     const Material = flat ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
     const object = new THREE.Mesh(geometry, new Material({ color }));
     object.position.set(x, y, z);
-    scene.add(object);
+    parent.add(object);
     return object;
   }
-  function turf(geometry, color, x, y, z) {
-    const patch = mesh(geometry, color, x, y, z, true);
+  function turf(geometry, color, x, y, z, parent) {
+    const patch = mesh(geometry, color, x, y, z, true, parent);
     patch.rotation.x = -Math.PI / 2;
     return patch;
   }
-  turf(new THREE.PlaneGeometry(1000, 850), 0x56764d, 0, 0, -220);
-  const fairway = turf(new THREE.CircleGeometry(1, 72), 0x88a963, 0, 0.04, -92);
-  fairway.scale.set(29, 116, 1);
-  const stripes = new THREE.PlaneGeometry(1, 5.9);
-  for (let i = 0; i < 30; i++) {
-    const z = 13 - i * 7;
-    const width = 53 * Math.sqrt(1 - ((z + 92) / 116) ** 2);
-    if (width > 0) turf(stripes, i % 2 ? 0x80a35c : 0x8cad65, 0, 0.06, z).scale.x = width;
-  }
   const disc = new THREE.CircleGeometry(1, 48);
-  turf(disc, 0xadd179, 0, 0.095, -145).scale.set(17, 14, 1);
-  turf(disc, 0xe8d5a7, -21, 0.11, -130).scale.set(7, 8, 1);
-  turf(disc, 0xe8d5a7, 23, 0.11, -151).scale.set(7, 10, 1);
-  turf(disc, 0xa6c776, 0, 0.085, 0).scale.set(6, 5, 1);
+  const tee = turf(disc, 0xa6c776, 0, 0.085, 0);
+  tee.scale.set(6, 5, 1);
   mesh(new THREE.CylinderGeometry(0.13, 0.13, 6.4, 8), 0xf8fbff, 0, 3.2, -145, true);
   mesh(new THREE.PlaneGeometry(3.6, 2), 0xe85443, 1.8, 5.35, -145, true);
+  const terrainCache = new Map();
+  let terrain;
 
-  let seed = 739;
-  const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
-  const trees = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0),
-    new THREE.MeshLambertMaterial(), 144);
-  const transform = new THREE.Object3D();
-  for (let i = 0; i < trees.count; i++) {
-    const sign = i % 2 ? 1 : -1;
-    const z = -20 - random() * 270;
-    const x = sign * (32 + random() * 63);
-    const size = 2 + random() * 5;
-    transform.position.set(x, size * 0.9, z);
-    transform.scale.set(size, size * 1.6, size);
-    transform.rotation.y = random() * 6.28;
-    transform.updateMatrix();
-    trees.setMatrixAt(i, transform.matrix);
-    trees.setColorAt(i, new THREE.Color().setHSL(0.26 + random() * 0.08, 0.36, 0.18 + random() * 0.13));
+  function buildTerrain(key, config) {
+    const group = new THREE.Group();
+    const patch = (geometry, color, x, y, z) => turf(geometry, color, x, y, z, group);
+    patch(new THREE.PlaneGeometry(1000, 850), config.rough, 0, 0, -220);
+    patch(disc, config.stripe[0], 0, 0.04, -92).scale.set(config.width, 116, 1);
+    const stripe = new THREE.PlaneGeometry(1, 4);
+    for (let i = 0; i < 37; i++) {
+      const z = 16 - i * 6;
+      const width = 2 * config.width * Math.sqrt(1 - ((z + 90) / 116) ** 2);
+      if (width > 0) patch(stripe, config.stripe[i % 2], 0, 0.06, z).scale.x = width;
+    }
+    patch(disc, 0xadd179, 0, 0.095, -145).scale.set(17, 14, 1);
+    patch(disc, config.sand, -config.width * 0.72, 0.11, -130).scale.set(7, 8, 1);
+    patch(disc, config.sand, config.width * 0.8, 0.11, -151).scale.set(7, 10, 1);
+    if (key === 'dunes') patch(disc, 0x39879b, 105, 0.07, -116).scale.set(70, 96, 1);
+
+    let seed = config.seed;
+    const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+    const trees = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0),
+      new THREE.MeshLambertMaterial(), config.trees);
+    const transform = new THREE.Object3D();
+    for (let i = 0; i < trees.count; i++) {
+      const sign = i % 2 && key !== 'dunes' ? 1 : -1;
+      const z = -20 - random() * 270;
+      const x = sign * (config.width + 4 + random() * 63);
+      const size = 2 + random() * 5;
+      transform.position.set(x, size * 0.9, z);
+      transform.scale.set(size, size * (key === 'pines' ? 1.6 : 0.85), size);
+      transform.rotation.y = random() * 6.28;
+      transform.updateMatrix();
+      trees.setMatrixAt(i, transform.matrix);
+      trees.setColorAt(i, new THREE.Color().setHSL(key === 'desert' ? 0.06 : 0.29, 0.36, 0.18 + random() * 0.16));
+    }
+    group.add(trees);
+    scene.add(group);
+    return group;
   }
-  scene.add(trees);
   const ball = mesh(new THREE.SphereGeometry(0.65, 16, 10), 0xffffff, 0, 0.38, 0, true);
   const landing = turf(new THREE.RingGeometry(2, 2.45, 32), 0xffe28d, 0, 0.16, 0);
   landing.visible = false;
@@ -77,7 +93,7 @@ export function createRange(host) {
   function resize() {
     const { clientWidth: width, clientHeight: height } = host;
     camera.aspect = width / height;
-    camera.position.set(9, 22, 43);
+    camera.position.set(0, 22, 43);
     camera.lookAt(0, camera.aspect < 0.95 ? 10 : 13, -125);
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
@@ -86,7 +102,7 @@ export function createRange(host) {
   resize();
   new ResizeObserver(resize).observe(host);
 
-  return function play(shot) {
+  function play(shot) {
     cancelAnimationFrame(frame);
     for (let i = 0; i <= 64; i++) {
       const { x, y, z } = shot.at(i / 64);
@@ -97,14 +113,33 @@ export function createRange(host) {
     landing.visible = false;
     const start = performance.now();
     function animate(now) {
-      const t = reducedMotion.matches ? 1 : Math.min(1, (now - start) / 1500);
+      const elapsed = reducedMotion.matches ? 1950 : Math.min(1950, now - start);
+      const t = Math.min(1, elapsed / 1500);
+      const roll = Math.min(1, Math.max(0, (elapsed - 1500) / 450));
       const { x, y, z } = shot.at(t);
-      ball.position.set(x, y, z);
+      ball.position.set(x, y, z - shot.roll * (1 - (1 - roll) ** 2));
       trail.setDrawRange(0, Math.floor(t * 64) + 1);
       landing.visible = t === 1;
       render();
-      if (t < 1) frame = requestAnimationFrame(animate);
+      if (elapsed < 1950) frame = requestAnimationFrame(animate);
     }
     frame = requestAnimationFrame(animate);
   };
+
+  function configure(key, surface) {
+    if (terrain) terrain.visible = false;
+    const config = maps[key];
+    if (!terrainCache.has(key)) terrainCache.set(key, buildTerrain(key, config));
+    terrain = terrainCache.get(key);
+    terrain.visible = true;
+    scene.background.setHex(config.sky);
+    scene.fog.color.setHex(config.sky);
+    tee.material.color.setHex(surface.color);
+    cancelAnimationFrame(frame);
+    trail.setDrawRange(0, 0);
+    landing.visible = false;
+    ball.position.set(0, 0.38, 0);
+    render();
+  }
+  return { configure, play };
 }

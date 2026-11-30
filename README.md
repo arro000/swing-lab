@@ -9,25 +9,27 @@
 
 ## Why Swing Lab?
 
-Practice the shape and timing of an angled analog swing without loading a round. Swing Lab keeps the focus on the stick movement and shows what happened as soon as you reach contact.
+Practice the shape and timing of a straight analog swing without loading a round. Swing Lab keeps the focus on the stick movement and shows what happened as soon as you reach contact.
 
 ## Highlights
 
-- **Analog-style stick** with circular travel, a visible target line, and a trace of your last swing.
-- **Thumb-height controls** with a compact stick you can move left or right and lock in place.
-- **Three.js practice range** with a ball tracer, landing marker, and simulated carry and lateral miss.
+- **Analog-style stick** with circular travel, a vertical target line, and an animated replay after each shot.
+- **Thumb-height controls** with a compact stick you can drag anywhere on the screen and lock in place.
+- **Three.js practice range** with three courses, three starting lies, a ball tracer, and a landing marker. Fairway, heavy rough, and bunker change carry and rollout.
 - **Four post-swing metrics** inspired by EvoSwing: swing path, transition, rhythm, and contact.
 - **Touch, mouse, and keyboard** support in a layout that adapts to the screen.
 
 ## How It Works
 
 1. Drag the dotted handle to place the stick, then select **Lock position** if you want to keep it there.
-2. Pull down-left to the hollow ring. Without letting go, sweep up-right to the solid dot.
-3. Read **Last shot**: path and contact show angle error; transition shows peak pull; rhythm shows the time from peak pull to contact.
+2. Pull straight down until the charge ring fills, then sweep straight up without letting go. The ring changes color and drains on the forward stroke.
+3. Read **Last shot** for carry, total distance, offline yards, and the four swing metrics. Select **Replay path** to watch the stick move again against the ideal line.
 
 On a keyboard, tab to the handle and use the arrow keys to move the stick. To swing, tab to the stick, hold **Down** to pull back, then switch to **Up** to sweep forward. **Left** and **Right** steer across the guide.
 
 The targets (84% pull and 270 ms forward stroke) are Swing Lab practice targets, not official game timings or scoring. The 7-iron flight is a simplified simulation, not the game’s physics. The interface takes inspiration from [2K’s gameplay trailer](https://www.youtube.com/watch?v=9okRdqlh3_Q), but all visuals are original and Swing Lab does not connect to the game. The 3D view requires WebGL 2; swing metrics still work without it.
+
+Path and contact show angle error; transition shows peak pull; rhythm shows the time from peak pull to contact. Finish within 3 yards of the target line to see **On line**.
 
 ## Run Locally
 
