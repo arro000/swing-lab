@@ -1,8 +1,9 @@
-import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.4';
-import { clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shots, windAt } from './golf.mjs?v=2.4';
-import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.4';
-import { clampStick, contactDepth, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.4';
-import { layoutFor } from './terrain.mjs?v=2.4';
+import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.5';
+import { clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shots, windAt } from './golf.mjs?v=2.5';
+import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.5';
+import { clampStick, contactDepth, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.5';
+import { layoutFor } from './terrain.mjs?v=2.5';
+import { setupGuide } from './guide.mjs?v=2.5';
 
 const byId = id => document.getElementById(id);
 function setIconAction(button, icon, label) {
@@ -63,6 +64,8 @@ shapePanel.addEventListener('keydown', event => {
 const pill = byId('shot-pill');
 const closeReport = byId('close-report');
 const restartDialog = byId('restart-round');
+const guideDialog = byId('shot-guide');
+const modalOpen = () => restartDialog.open || guideDialog.open;
 const newRound = byId('new-round');
 let reportTimer;
 function hideReport() {
@@ -85,7 +88,7 @@ pill.addEventListener('click', () => {
   closeReport.focus({ preventScroll: true });
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !report.hidden && !restartDialog.open) hideReport();
+  if (event.key === 'Escape' && !report.hidden && !modalOpen()) hideReport();
 });
 const resetCamera = byId('reset-camera');
 const fullPath = byId('full-path');
@@ -136,6 +139,16 @@ let holeIndex = 0, from = { x: 0, z: 0 }, strokes = 0, cards = [], pending, targ
 const inRound = () => modeSelect.value === 'round';
 const puttingPractice = () => modeSelect.value === 'putting';
 const currentHole = () => inRound() ? holes[holeIndex] : holes.find(hole => hole.map === map.value);
+setupGuide(guideDialog, byId('open-guide'), () => {
+  if (lie.value === 'sand') return distanceToPin(currentHole(), from) > 55 ? 'fbunker' : 'bunker';
+  if (lie.value === 'rough') return 'heavy';
+  if (lie.value === 'fairway' && !from.x && !from.z) return 'tee';
+  return lie.value;
+});
+guideDialog.addEventListener('close', () => {
+  controllerSwing = controllerArmed = false;
+  finish();
+});
 const scoreLabel = n => n === 0 ? 'E' : n > 0 ? `+${n}` : String(n);
 
 const powerInput = byId('aim-power');
@@ -356,7 +369,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=2.4').then(({ createRange }) => {
+import('./course.mjs?v=2.5').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
@@ -630,7 +643,7 @@ function useControllerButtons() {
   const buttons = gamepad?.buttons ?? [];
   const actions = controllerActions(buttons, previousButtons);
   previousButtons = Array.from(buttons, button => button.pressed);
-  if (swing || pointer !== undefined || drag || restartDialog.open || document.hidden) return;
+  if (swing || pointer !== undefined || drag || modalOpen() || document.hidden) return;
   if (actions.shape && !shapeButton.disabled) toggleShape(shapePanel.hidden);
   if (pending) {
     if (actions.advance) advance.click();
@@ -662,7 +675,7 @@ function pollController(time) {
   gamepad = next;
   requestAnimationFrame(pollController);
   useControllerButtons();
-  if (restartDialog.open) return;
+  if (modalOpen()) return;
   useAimStick(time);
   if (gamepad && !aimDrag && !pending && !pointer && !keys.size && !drag && (!swing || controllerSwing)) {
     const point = rightStick(gamepad);

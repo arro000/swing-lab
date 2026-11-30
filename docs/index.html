@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101a21">
   <meta name="description" content="An unofficial swing-stick trainer for PGA TOUR 2K25 players.">
   <title>Swing Lab — Practice Range</title>
-  <link rel="stylesheet" href="style.css?v=2.4">
-  <script type="module" src="app.mjs?v=2.4"></script>
+  <link rel="stylesheet" href="style.css?v=2.5">
+  <script type="module" src="app.mjs?v=2.5"></script>
 </head>
 <body>
   <main>
@@ -30,6 +30,7 @@
         </div>
         <div class="hud-buttons">
           <button id="new-round" class="icon-button primary-icon" type="button" aria-label="Start a new three-hole round" title="Start a new three-hole round"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#flag"/></svg></button>
+          <button id="open-guide" class="icon-button" type="button" aria-label="Shot guide" title="Shot guide" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg?v=2.5#book-open"/></svg></button>
           <details id="controls" class="controls">
             <summary class="icon-button" aria-label="Controls" title="Controls"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#settings"/></svg></summary>
             <div class="control-panel">
@@ -48,7 +49,7 @@
                 <button id="lock" class="icon-button" type="button" aria-label="Lock swing stick" title="Lock swing stick" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#lock-open"/></svg></button>
                 <button id="haptics" class="icon-button" type="button" aria-label="Test vibration" title="Test vibration"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#smartphone"/></svg></button>
                 <p id="device" role="status">Press a controller button to connect.</p>
-                <a href="https://github.com/arro000/swing-lab#how-it-works">Unofficial · Guide</a>
+                <a href="https://github.com/arro000/swing-lab#how-it-works">Project README</a>
               </div>
             </div>
           </details>
@@ -62,10 +63,10 @@
         </dl>
         <div class="analysis">
           <dl class="stats">
-            <div><dt>✦ Contact<svg class="icon metric-star" aria-hidden="true"><use href="vendor/lucide.svg?v=2.4#star"/></svg></dt><dd id="contact"></dd><small id="contact-detail"></small></div>
-            <div><dt>◷ Rhythm<svg class="icon metric-star" aria-hidden="true"><use href="vendor/lucide.svg?v=2.4#star"/></svg></dt><dd id="rhythm"></dd><small id="rhythm-detail"></small></div>
-            <div><dt>ϟ Transition<svg class="icon metric-star" aria-hidden="true"><use href="vendor/lucide.svg?v=2.4#star"/></svg></dt><dd id="transition"></dd><small id="transition-detail"></small></div>
-            <div><dt>⌁ Swing path<svg class="icon metric-star" aria-hidden="true"><use href="vendor/lucide.svg?v=2.4#star"/></svg></dt><dd id="path"></dd><small id="path-detail"></small></div>
+            <div><dt>✦ Contact<svg class="icon metric-star" aria-hidden="true"><use href="vendor/lucide.svg?v=2.5#star"/></svg></dt><dd id="contact"></dd><small id="contact-detail"></small></div>
+            <div><dt>◷ Rhythm<svg class="icon metric-star" aria-hidden="true"><use href="vendor/lucide.svg?v=2.5#star"/></svg></dt><dd id="rhythm"></dd><small id="rhythm-detail"></small></div>
+            <div><dt>ϟ Transition<svg class="icon metric-star" aria-hidden="true"><use href="vendor/lucide.svg?v=2.5#star"/></svg></dt><dd id="transition"></dd><small id="transition-detail"></small></div>
+            <div><dt>⌁ Swing path<svg class="icon metric-star" aria-hidden="true"><use href="vendor/lucide.svg?v=2.5#star"/></svg></dt><dd id="path"></dd><small id="path-detail"></small></div>
           </dl>
           <div class="shot-views"><button type="button" id="replay" class="replay" aria-label="Replay stick path" title="Replay stick path">
             <svg viewBox="-92 -92 184 184" aria-hidden="true">
@@ -139,6 +140,56 @@
         <button id="grip" class="grip" type="button" aria-label="Move swing stick" title="Drag or use arrow keys to move the stick"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#grip"/></svg></button>
       </div>
     </div>
+    <dialog id="shot-guide" aria-labelledby="guide-title">
+      <header class="guide-header">
+        <div><p class="hud-label">PGA TOUR 2K25 reference</p><h2 id="guide-title">Shot guide</h2></div>
+        <form method="dialog"><button class="icon-button" type="submit" aria-label="Close shot guide" title="Close shot guide" autofocus><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#x"/></svg></button></form>
+      </header>
+      <div id="guide-body" class="guide-body">
+        <p class="guide-intro">Browse the game’s shots or explore when to use them. These are reference diagrams, not additional shots or controls for Swing Lab.</p>
+        <div class="guide-filters">
+          <label>Section<select id="guide-section"><option value="recommended">Recommendations</option><option value="catalog">All shots</option><option value="shaping">Ball shaping</option></select></label>
+          <div id="guide-recommend" class="guide-filter-row">
+            <label>Lie<select id="guide-rec-lie"></select></label>
+            <label>Goal<select id="guide-goal"></select></label>
+          </div>
+          <div id="guide-filter" class="guide-filter-row" hidden>
+            <label>Club group<select id="guide-club"><option value="">All clubs</option></select></label>
+            <label>Lie<select id="guide-lie"><option value="">Any lie</option></select></label>
+          </div>
+        </div>
+        <p id="guide-count" class="hud-label" role="status"></p>
+        <div id="guide-cards" class="guide-cards"></div>
+        <p id="guide-empty" hidden>No matches. Try a different lie, goal or club group.</p>
+        <template id="guide-card-template">
+          <article class="guide-card">
+            <div class="guide-card-head"><h3></h3><button type="button" class="icon-button guide-play"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg?v=2.5#play"/></svg></button></div>
+            <div class="guide-diagram"></div><p></p>
+            <dl class="guide-facts"><div><dt>Clubs</dt><dd></dd></div><div><dt>Lie</dt><dd></dd></div></dl>
+          </article>
+        </template>
+        <section id="guide-shaping" hidden aria-label="Ball shaping simulator">
+          <div class="guide-filter-row">
+            <label>Platform<select id="guide-platform"><option value="ps">PlayStation</option><option value="xbox">Xbox</option><option value="pc">PC</option></select></label>
+            <label>Preset<select id="guide-preset"><option value="" disabled>Custom</option></select></label>
+          </div>
+          <p id="guide-input-tip" class="guide-intro"></p>
+          <div class="guide-sliders">
+            <label for="guide-shape">Shape <output id="guide-shape-value" for="guide-shape"></output></label><input id="guide-shape" type="range" min="-1" max="1" step=".05" value="0">
+            <label for="guide-loft">Loft <output id="guide-loft-value" for="guide-loft"></output></label><input id="guide-loft" type="range" min="-1" max="1" step=".05" value="0">
+            <label for="guide-spin">Spin <output id="guide-spin-value" for="guide-spin"></output></label><input id="guide-spin" type="range" min="-1" max="1" step=".05" value="0">
+          </div>
+          <div class="guide-views">
+            <figure><div id="guide-side"></div><figcaption>Side view · Rollout: <output id="guide-roll"></output></figcaption></figure>
+            <figure><div id="guide-top"></div><figcaption>Top view · right-handed golfer</figcaption></figure>
+          </div>
+        </section>
+        <footer class="guide-footer">Flight and rollout are schematic. Some shots may require MyPLAYER skill unlocks.<br>
+          <a href="https://pgatour.2k.com/2k25/up-your-game/how-to-swing/" target="_blank" rel="noopener noreferrer">2K shot types</a> ·
+          <a href="https://pgatour.2k.com/2k25/up-your-game/shot-shaping/" target="_blank" rel="noopener noreferrer">2K shot shaping</a>
+        </footer>
+      </div>
+    </dialog>
     <dialog id="restart-round" aria-labelledby="restart-title" aria-describedby="restart-note">
       <h2 id="restart-title">Start a new round?</h2>
       <p id="restart-note">Your current round score will be lost.</p>

@@ -44,6 +44,10 @@ Distances show imperial and metric units. During a shot, the HUD shows how far t
 
 The power dial is separate from the stick. The live ring expands from the center. The dashed yellow circle marks suggested power; the outer ring is 100%. The wind dial points in the direction the wind blows relative to your aim, and fills to 100% at 20 mph. Under **Controls → Ball strike**, tap or drag the point of contact: left for draw, right for fade, low for backspin, and high for topspin. Putts ignore wind and ball-strike adjustments.
 
+## Shot Guide
+
+Open the **book icon** in the HUD for PGA TOUR 2K25 shot recommendations by lie and goal, all 26 shot types with flight diagrams, and a ball-shaping simulator. The reference does not change your Swing Lab setup or add those shots to the simulation.
+
 ## Run Locally
 
 From the repository root, serve the static site with Python 3 and open <http://localhost:8000>:

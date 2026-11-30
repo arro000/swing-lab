@@ -1,6 +1,6 @@
-import { lieAt, slopeAt, surfaceHeight } from './terrain.mjs?v=2.4';
+import { lieAt, slopeAt, surfaceHeight } from './terrain.mjs?v=2.5';
 export { lieAt };
-import { surfaces, swingEfficiency, swingMiss, TARGET_RHYTHM } from './swing.mjs?v=2.4';
+import { surfaces, swingEfficiency, swingMiss, TARGET_RHYTHM } from './swing.mjs?v=2.5';
 
 export const holes = [
   { map: 'pines', name: 'Pine Valley', par: 3, length: 145, width: 29, wind: [5, 0], slope: { x: 0.011, z: -0.018 } },
