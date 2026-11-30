@@ -64,7 +64,7 @@ strikeBall.addEventListener('keydown', event => {
   const delta = arrows[event.key];
   if (!Array.isArray(delta)) return;
   event.preventDefault();
-  setStrike(strike.x + delta[0] * 0.2, strike.y - delta[1] * 0.2);
+  setStrike(strike.x + delta[0] * 0.2, strike.y + delta[1] * 0.2);
 });
 byId('strike-reset').addEventListener('click', () => setStrike(0, 0));
 
