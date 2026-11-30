@@ -1,0 +1,24 @@
+import { clampStick } from './swing.mjs?v=1.3';
+
+export function rightStick(gamepad) {
+  const [x, y] = gamepad.axes.slice(2, 4);
+  const length = Math.hypot(x, y);
+  if (!Number.isFinite(length) || length <= 0.10) return { x: 0, y: 0 };
+  const scale = (length - 0.10) / (length * 0.90);
+  return clampStick(x * scale, y * scale);
+}
+
+export async function pulse(gamepad, impact) {
+  const actuator = gamepad?.vibrationActuator;
+  if (!gamepad) return navigator.vibrate?.(impact ? 55 : 26) === true;
+  if (!actuator?.playEffect) return false;
+  try {
+    return await actuator.playEffect('dual-rumble', {
+      duration: impact ? 95 : 38,
+      strongMagnitude: impact ? 0.75 : 0.25,
+      weakMagnitude: impact ? 0.65 : 0.45,
+    }) === 'complete';
+  } catch {
+    return false;
+  }
+}

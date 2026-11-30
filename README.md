@@ -17,19 +17,21 @@ Practice the shape and timing of a straight analog swing without loading a round
 - **Thumb-height controls** with a compact stick you can drag anywhere on the screen and lock in place.
 - **Three.js practice range** with three courses, three starting lies, a ball tracer, and a landing marker. Fairway, heavy rough, and bunker change carry and rollout.
 - **Four post-swing metrics** inspired by EvoSwing: swing path, transition, rhythm, and contact.
-- **Touch, mouse, and keyboard** support in a layout that adapts to the screen.
+- **Touch, mouse, keyboard, and standard-mapped USB/Bluetooth controllers** in a layout that adapts to the screen.
 
 ## How It Works
 
 1. Drag the dotted handle to place the stick, then select **Lock position** if you want to keep it there.
-2. Pull straight down until the charge ring fills, then sweep straight up without letting go. The ring changes color and drains on the forward stroke.
+2. Pull straight down and wait for 100% power, then sweep straight up without letting go. The ring changes color and drains on the forward stroke.
 3. Read **Last shot** for carry, total distance, offline yards, and the four swing metrics. Select **Replay path** to watch the stick move again against the ideal line.
 
 On a keyboard, tab to the handle and use the arrow keys to move the stick. To swing, tab to the stick, hold **Down** to pull back, then switch to **Up** to sweep forward. **Left** and **Right** steer across the guide.
 
-The targets (84% pull and 270 ms forward stroke) are Swing Lab practice targets, not official game timings or scoring. The 7-iron flight is a simplified simulation, not the game’s physics. The interface takes inspiration from [2K’s gameplay trailer](https://www.youtube.com/watch?v=9okRdqlh3_Q), but all visuals are original and Swing Lab does not connect to the game. The 3D view requires WebGL 2; swing metrics still work without it.
+The defaults (720 ms to reach 100%, then a 240 ms downswing) are Swing Lab practice targets, not official game timings. [2K’s published tuning notes](https://support.2k.com/hc/en-us/articles/41184920240915-PGA-TOUR-2K25-Patch-Notes-May-14-2025) describe timing windows that vary by shot and difficulty, not a universal millisecond target. The 7-iron flight is a simplified simulation, not the game’s physics. The interface takes inspiration from [2K’s gameplay trailer](https://www.youtube.com/watch?v=9okRdqlh3_Q), but all visuals are original and Swing Lab does not connect to the game. The 3D view requires WebGL 2; swing metrics still work without it.
 
-Path and contact show angle error; transition shows peak pull; rhythm shows the time from peak pull to contact. Finish within 3 yards of the target line to see **On line**.
+Path and contact show angle error; transition shows power at reversal; rhythm shows the downswing time. Finish within 3 yards of the target line to see **On line**.
+
+Pair or plug in a controller, press a button while the page is open, then use the **right stick**. On supported browsers, touch vibrates the phone and controller input rumbles the controller at 100% and at impact. Use **Test vibration** to check the active device. Mobile Safari may recognize a controller without exposing vibration.
 
 ## Run Locally
 

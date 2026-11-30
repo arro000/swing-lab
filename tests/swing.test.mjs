@@ -1,40 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clampStick, simulateShot, surfaces, trackSwing } from '../docs/swing.mjs';
+import { rightStick } from '../docs/controller.mjs';
+import { clampStick, gradeSwing, simulateShot, surfaces, trackSwing } from '../docs/swing.mjs';
 
-const at = depth => ({ x: 0, y: -depth });
-
-test('a vertical swing charges, releases, and scores zero angular error', () => {
+test('a stationary backswing charges to 100%; the release locks power and measures rhythm', () => {
   const swing = trackSwing();
-  swing.sample(at(-0.84), 100);
-  assert.deepEqual(swing.meter(), { pull: 0.84, releasing: false });
-  swing.sample(at(0), 235);
-  assert.deepEqual(swing.meter(), { pull: 0.84, releasing: true });
-  assert.deepEqual(swing.sample(at(1), 396), {
-    path: 0, transition: 84, rhythm: 270, contact: 0, impact: at(0.84),
-  });
-  assert.equal(swing.sample(at(1), 500), undefined);
+  swing.sample({ x: 0, y: 0.84 }, 100);
+  assert.equal(swing.meter(460).power, 50);
+  assert.equal(swing.meter(820).power, 100);
+  swing.sample({ x: 0, y: 0 }, 860);
+  assert.equal(swing.meter(1000).releasing, true);
+  assert.equal(swing.meter(1000).power, 100);
+  const result = swing.sample({ x: 0, y: -0.84 }, 1060);
+  assert.deepEqual(result, { path: 0, contact: 0, rhythm: 240, transition: 100, impact: { x: 0, y: -0.84 } });
+  assert.ok(Object.values(gradeSwing(result)).every(grade => grade === 'Perfect'));
+  assert.equal(swing.sample({ x: 0, y: -1 }, 1200), undefined);
 });
 
 test('ignores forward-only motion and shallow backswing', () => {
   const swing = trackSwing();
-  assert.equal(swing.sample(at(1), 100), undefined);
-  swing.sample(at(-0.4), 200);
-  assert.equal(swing.meter().releasing, false);
-  assert.equal(swing.sample(at(1), 300), undefined);
+  swing.sample({ x: 0, y: -1 }, 100);
+  swing.sample({ x: 0, y: 0.30 }, 200);
+  assert.equal(swing.sample({ x: 0, y: -1 }, 400), undefined);
 });
 
-test('reports signed deviations and clamps input to analog range', () => {
+test('distinguishes early and late transition from fast and slow rhythm', () => {
+  assert.deepEqual(gradeSwing({ path: -4, contact: 8, transition: 80, rhythm: 180 }),
+    { path: 'Left', contact: 'Right', transition: 'Early', rhythm: 'Fast' });
+  assert.deepEqual(gradeSwing({ path: 0, contact: 0, transition: 111, rhythm: 300 }),
+    { path: 'Perfect', contact: 'Perfect', transition: 'Late', rhythm: 'Slow' });
+});
+
+test('reads the right stick only, ignoring drift and preserving maximum travel', () => {
+  assert.deepEqual(rightStick({ axes: [1, -1, 0.04, 0.05] }), { x: 0, y: 0 });
+  assert.deepEqual(rightStick({ axes: [0, 0, 0, -1] }), { x: 0, y: -1 });
   assert.deepEqual(clampStick(3, 4), { x: 0.6, y: 0.8 });
-  const swing = trackSwing();
-  swing.sample({ x: -0.3, y: 0.9 }, 100);
-  const { path, contact } = swing.sample({ x: 0.3, y: -0.9 }, 400);
-  assert.equal(path, -18);
-  assert.equal(contact, 18);
 });
 
 test('surface affects carry and roll; a clean swing stays on the target line', () => {
-  const clean = { path: 0, transition: 84, rhythm: 270, contact: 0 };
+  const clean = { path: 0, transition: 100, rhythm: 240, contact: 0 };
   const fairway = simulateShot(clean);
   const rough = simulateShot(clean, surfaces.rough);
   const bunker = simulateShot(clean, surfaces.sand);

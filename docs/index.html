@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101a21">
   <meta name="description" content="An unofficial swing-stick trainer for PGA TOUR 2K25 players.">
   <title>Swing Lab — Practice Range</title>
-  <link rel="stylesheet" href="style.css?v=1.2">
-  <script type="module" src="app.mjs?v=1.2"></script>
+  <link rel="stylesheet" href="style.css?v=1.3">
+  <script type="module" src="app.mjs?v=1.3"></script>
 </head>
 <body>
   <main>
@@ -26,10 +26,10 @@
         </dl>
         <div class="analysis">
           <dl class="stats">
-            <div><dt>Contact</dt><dd id="contact"></dd><small>Target 0°</small></div>
-            <div><dt>Rhythm</dt><dd id="rhythm"></dd><small>Target 270 ms</small></div>
-            <div><dt>Transition</dt><dd id="transition"></dd><small>Target 84%</small></div>
-            <div><dt>Swing path</dt><dd id="path"></dd><small>Target 0°</small></div>
+            <div><dt>✦ Contact</dt><dd id="contact"></dd><small id="contact-detail"></small></div>
+            <div><dt>◷ Rhythm</dt><dd id="rhythm"></dd><small id="rhythm-detail"></small></div>
+            <div><dt>ϟ Transition</dt><dd id="transition"></dd><small id="transition-detail"></small></div>
+            <div><dt>⌁ Swing path</dt><dd id="path"></dd><small id="path-detail"></small></div>
           </dl>
           <button type="button" id="replay" class="replay" aria-label="Replay stick path">
             <svg viewBox="-92 -92 184 184" aria-hidden="true">
@@ -43,8 +43,10 @@
     </section>
     <section class="dock" aria-label="Swing controls">
       <p id="phase" role="status">READY</p>
-      <p id="hint">Pull straight down.<br>Sweep straight up.</p>
+      <p id="hint">Pull down. At 100%,<br>sweep straight up.</p>
       <button id="lock" type="button" aria-pressed="false">Lock stick</button>
+      <button id="haptics" type="button">Test vibration</button>
+      <p id="device" role="status">Press a controller button to connect.</p>
       <a href="https://github.com/arro000/swing-lab#how-it-works">Unofficial · Guide</a>
       <span id="keyboard-hint" hidden>Hold Down to pull back, then Up to swing. Left and Right steer.</span>
     </section>
@@ -54,10 +56,12 @@
           <svg class="dial" viewBox="-100 -100 200 200" aria-hidden="true">
             <circle r="91" class="outer-ring"/>
             <circle id="charge" r="91" pathLength="100" transform="rotate(90)"/>
+            <path d="M0 82v17" class="timing-mark"/>
             <path d="M0 75V-75" class="guide"/>
             <circle cy="67.2" r="8" class="back-target"/>
             <circle cy="-67.2" r="8" class="forward-target"/>
           </svg>
+          <span id="power" aria-hidden="true"></span>
           <span id="thumb" class="thumb" aria-hidden="true"></span>
         </button>
         <button id="grip" class="grip" type="button" aria-label="Move stick with arrow keys" title="Drag or use arrow keys to move the stick">⠿</button>

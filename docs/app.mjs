@@ -1,4 +1,5 @@
-import { clampStick, simulateShot, surfaces, TARGET_PULL, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.2';
+import { pulse, rightStick } from './controller.mjs?v=1.3';
+import { clampStick, gradeSwing, simulateShot, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.3';
 
 const byId = id => document.getElementById(id);
 const [field, pad, stick, thumb, grip, lock, phase, trace, map, lie, report, charge, replay] =
@@ -7,7 +8,16 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const zero = { x: 0, y: 0 };
 let position = { x: 0.86, y: 1 };
 let drag, swing, tracePoints, pointer, flight, lastShot, replayFrame;
-let range;
+let range, gamepad, controllerSwing = false, neutralSince, controllerArmed = true;
+let meterFrame, onTarget, mode;
+const device = byId('device');
+const controllerStatus = () => gamepad ? 'Controller ready · right stick'
+  : navigator.getGamepads ? 'Press a controller button to connect.' : 'Controller input unavailable.';
+byId('haptics').addEventListener('click', async () => {
+  const current = gamepad;
+  const success = await pulse(current, true);
+  device.textContent = `${current ? 'Controller rumble' : 'Phone vibration'} ${success ? 'sent.' : 'unavailable here.'}`;
+});
 function configureRange() {
   range?.configure(map.value, surfaces[lie.value]);
 }
@@ -39,21 +49,43 @@ function setPhase(text) {
   if (phase.textContent !== text) phase.textContent = text;
 }
 
-function meter(pull, releasing = false) {
-  charge.style.strokeDashoffset = 100 - Math.min(100, pull * 100 / (TARGET_PULL / 100));
+function meter(power, releasing = false, remaining = 1) {
+  charge.style.strokeDashoffset = String(100 - Math.min(100, power) * remaining);
   stick.classList.toggle('releasing', releasing);
+  stick.classList.toggle('overpowered', power > 104);
+  byId('power').textContent = power ? `${Math.round(power)}%` : '';
 }
 
-function begin() {
+function animateMeter(time) {
+  if (!swing) return;
+  const { power, armed, releasing, remaining } = swing.meter(time);
+  meter(power, releasing, releasing ? remaining : 1);
+  if (releasing) setPhase('SWING THROUGH');
+  else if (armed && power >= 100) {
+    setPhase(power > 104 ? 'OVERPOWER' : 'SWING NOW');
+    if (!onTarget) {
+      onTarget = true;
+      if (mode === 'controller' || mode === 'touch') void pulse(mode === 'controller' ? gamepad : undefined, false);
+    }
+  } else setPhase(armed ? 'CHARGING' : 'PULL BACK');
+  meterFrame = requestAnimationFrame(animateMeter);
+}
+
+function begin(input) {
+  mode = input;
+  onTarget = false;
   swing = trackSwing();
   tracePoints = [[0, 0]];
   cancelAnimationFrame(replayFrame);
+  cancelAnimationFrame(meterFrame);
   report.hidden = true;
   meter(0);
   setPhase('PULL BACK');
+  meterFrame = requestAnimationFrame(animateMeter);
 }
 
 function finish() {
+  cancelAnimationFrame(meterFrame);
   if (swing) {
     setPhase('TRY AGAIN');
     if (lastShot) {
@@ -94,23 +126,21 @@ function sample({ x, y }, time) {
   const point = result?.impact ?? { x, y };
   const next = [Math.round(80 * point.x), Math.round(80 * point.y)];
   if (tracePoints.length > 360) tracePoints = tracePoints.filter((_, i) => i % 2 === 0);
-  tracePoints.push(next);
-  if (!result) {
-    const { pull, releasing } = swing.meter();
-    meter(releasing ? pull * (1 - Math.min(1, (pull - y) / (pull + TARGET_PULL / 100))) : pull, releasing);
-    setPhase(releasing ? 'SWEEP UP' : pull >= TARGET_PULL / 100 ? 'RELEASE' : 'PULL BACK');
-    return;
-  }
+  if (tracePoints.at(-1).some((value, i) => value !== next[i])) tracePoints.push(next);
+  if (!result) return;
   const degrees = n => `${Math.abs(n)}°${n ? (n < 0 ? ' L' : ' R') : ''}`;
-  const metric = (id, text, onTarget) => {
+  const grades = gradeSwing(result);
+  const metric = (id, details) => {
     const element = byId(id);
-    element.textContent = text;
-    element.classList.toggle('off-target', !onTarget);
+    element.textContent = grades[id];
+    element.classList.toggle('off-target', grades[id] !== 'Perfect');
+    byId(`${id}-detail`).textContent = details;
   };
-  metric('path', degrees(result.path), Math.abs(result.path) <= 5);
-  metric('transition', `${result.transition}%`, Math.abs(result.transition - TARGET_PULL) <= 6);
-  metric('rhythm', `${result.rhythm} ms`, Math.abs(result.rhythm - TARGET_RHYTHM) <= 45);
-  metric('contact', degrees(result.contact), Math.abs(result.contact) <= 5);
+  metric('path', degrees(result.path));
+  metric('transition', `${result.transition}% · target 100%`);
+  metric('rhythm', `${result.rhythm} ms · target ${TARGET_RHYTHM}`);
+  metric('contact', degrees(result.contact));
+  if (mode === 'controller' || mode === 'touch') void pulse(mode === 'controller' ? gamepad : undefined, true);
   const shot = simulateShot(result, surfaces[lie.value]);
   flight = { shot, map: map.value, lie: lie.value };
   lastShot = tracePoints;
@@ -127,15 +157,16 @@ function sample({ x, y }, time) {
   report.hidden = false;
   replayPath();
   setPhase('SHOT COMPLETE');
+  cancelAnimationFrame(meterFrame);
   swing = undefined;
   meter(0);
 }
 
 stick.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || pointer !== undefined || keys.size || drag) return;
+  if (event.button !== 0 || pointer !== undefined || keys.size || drag || controllerSwing) return;
   pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
   stick.setPointerCapture(pointer.id);
-  begin();
+  begin(event.pointerType);
 });
 function samplePointer(event) {
   sample(clampStick((event.clientX - pointer.x) / radius(),
@@ -165,7 +196,7 @@ lock.addEventListener('click', () => {
   grip.hidden = locked;
 });
 grip.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || pointer !== undefined || keys.size || drag) return;
+  if (event.button !== 0 || pointer !== undefined || keys.size || drag || controllerSwing) return;
   const bounds = pad.getBoundingClientRect();
   drag = { id: event.pointerId, x: event.clientX - bounds.left - bounds.width / 2,
     y: event.clientY - bounds.top - bounds.height / 2 };
@@ -201,12 +232,12 @@ function tick(time) {
 stick.addEventListener('keydown', event => {
   if (!Object.hasOwn(arrows, event.key)) return;
   event.preventDefault();
-  if (pointer !== undefined || drag || event.repeat) return;
+  if (pointer !== undefined || drag || controllerSwing || event.repeat) return;
   if (!swing && keys.size) return;
   if (!swing) {
     if (event.key !== 'ArrowDown') return;
     forward = sideways = 0;
-    begin();
+    begin('keyboard');
     sample(zero, performance.now());
   }
   keys.add(event.key);
@@ -226,5 +257,51 @@ stick.addEventListener('blur', () => {
   keys.clear();
   cancelAnimationFrame(frame);
   frame = undefined;
-  if (pointer === undefined) finish();
+  if (pointer === undefined && !controllerSwing) finish();
+});
+
+// The browser exposes a standard-mapped pad after a physical input on the focused page.
+function pollController(time) {
+  let pads;
+  try { pads = navigator.getGamepads(); } catch { return; }
+  const next = Array.from(pads).find(pad => pad?.connected && pad.mapping === 'standard' && pad.axes.length >= 4);
+  if (next?.index !== gamepad?.index) {
+    if (controllerSwing) finish();
+    controllerSwing = false;
+    controllerArmed = false;
+    neutralSince = undefined;
+    gamepad = next;
+    device.textContent = controllerStatus();
+  }
+  gamepad = next;
+  if (gamepad && !pointer && !keys.size && !drag && (!swing || controllerSwing)) {
+    const point = rightStick(gamepad);
+    if (!point.x && !point.y) {
+      controllerArmed = true;
+      neutralSince ??= time;
+    } else neutralSince = undefined;
+    if (!controllerSwing && controllerArmed && point.y >= 0.22) {
+      controllerArmed = false;
+      controllerSwing = true;
+      begin('controller');
+    }
+    if (controllerSwing) {
+      sample(point, time);
+      if (!swing || (neutralSince !== undefined && time - neutralSince >= 220)) {
+        controllerSwing = false;
+        controllerArmed = false;
+        finish();
+      }
+    }
+  }
+  requestAnimationFrame(pollController);
+}
+if (navigator.getGamepads) requestAnimationFrame(pollController);
+else device.textContent = controllerStatus();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && controllerSwing) {
+    controllerSwing = false;
+    controllerArmed = false;
+    finish();
+  }
 });

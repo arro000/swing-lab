@@ -56,3 +56,12 @@ dd{margin:0;color:var(--cyan);font-weight:850;font-size:.86rem;font-variant-nume
 @media(min-width:720px){.range{padding:1.25rem}.dock{padding-inline:1.25rem}}
 @media(prefers-reduced-motion:reduce){#charge{transition:none}}
 #lock{position:relative;z-index:3}
+.stats dt{text-transform:uppercase;letter-spacing:.045em}
+.stats dd{text-transform:uppercase;font-style:italic;font-size:.94rem}
+.stats div{background:linear-gradient(100deg,#22354199,transparent)}
+#haptics{min-height:44px;border:1px solid #779aa7;border-radius:4px;background:#182832;font-size:.71rem;padding:0 .45rem;position:relative;z-index:3}
+#device{color:var(--muted);max-width:14rem;margin-top:.5rem;font-size:.7rem}
+.dock{min-height:calc(173px + env(safe-area-inset-bottom))}
+.timing-mark{stroke:#f4fbff;stroke-width:3}
+#power{position:absolute;left:50%;top:69%;translate:-50% -50%;color:#fff;font-size:.63rem;font-weight:800;text-shadow:0 1px 3px #000;pointer-events:none;z-index:1}
+.overpowered #charge{stroke:#ffbd76}

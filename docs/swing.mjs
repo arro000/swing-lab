@@ -1,6 +1,7 @@
-export const TARGET_PULL = 84;
-export const TARGET_RHYTHM = 270;
-const contactDepth = TARGET_PULL / 100;
+// Practice targets, not timing values from the game.
+export const CHARGE_MS = 720;
+export const TARGET_RHYTHM = 240;
+const contactDepth = 0.84;
 
 export const surfaces = {
   fairway: { name: 'Fairway', carry: 1, roll: 0.055, color: 0xa6c776 },
@@ -14,37 +15,50 @@ export function clampStick(x, y) {
 }
 
 export function trackSwing() {
-  let turn = { x: 0, y: 0, depth: 0, time: 0 };
-  let previous = turn;
-  let done = false;
+  let peak = { x: 0, y: 0 };
+  let previous = { ...peak, time: 0 };
+  let started, released, done;
+  const powerAt = time => started === undefined ? 0
+    : Math.min(120, Math.max(0, 100 * ((released ?? time) - started) / CHARGE_MS));
   const deviation = point => Math.round(Math.atan2(point.x, Math.abs(point.y)) * 180 / Math.PI);
 
   return {
     sample(point, time) {
       if (done) return;
-      const depth = -point.y;
-      if (depth < turn.depth) turn = { ...point, depth, time };
-      if (turn.depth <= -0.45 && depth >= contactDepth) {
+      if (started === undefined && point.y >= 0.16) started = time;
+      if (released === undefined) {
+        if (point.y > peak.y) peak = point;
+        if (peak.y >= 0.40 && point.y < peak.y - 0.035) {
+          // Touch may emit no samples during a stationary hold. Do not count the hold as downswing.
+          released = Math.max(previous.time, time - 40);
+        }
+      }
+      if (released !== undefined && point.y <= -contactDepth) {
         done = true;
-        const into = (contactDepth - previous.depth) / (depth - previous.depth);
-        const impact = {
-          x: previous.x + (point.x - previous.x) * into,
-          y: previous.y + (point.y - previous.y) * into,
-        };
+        const into = (previous.y + contactDepth) / (previous.y - point.y);
+        const impact = { x: previous.x + (point.x - previous.x) * into, y: -contactDepth };
         return {
-          path: deviation(turn),
-          transition: Math.round(-100 * turn.depth),
-          rhythm: Math.round(previous.time + (time - previous.time) * into - turn.time),
-          contact: deviation(impact),
-          impact,
+          path: deviation(peak),
+          transition: Math.round(powerAt(time)),
+          rhythm: Math.round(Math.max(0, previous.time + (time - previous.time) * into - released)),
+          contact: deviation(impact), impact,
         };
       }
-      previous = { ...point, depth, time };
+      previous = { ...point, time };
     },
-    meter: () => ({
-      pull: Math.max(0, -turn.depth),
-      releasing: turn.depth <= -0.45 && previous.depth > turn.depth + 0.015,
-    }),
+    meter(time) {
+      return { power: powerAt(time), armed: peak.y >= 0.40, releasing: released !== undefined,
+        remaining: Math.max(0, Math.min(1, (previous.y + contactDepth) / (peak.y + contactDepth))) };
+    },
+  };
+}
+
+export function gradeSwing({ path, contact, rhythm, transition }) {
+  const angle = value => Math.abs(value) <= 3 ? 'Perfect' : value < 0 ? 'Left' : 'Right';
+  return {
+    contact: angle(contact), path: angle(path),
+    transition: Math.abs(transition - 100) <= 4 ? 'Perfect' : transition < 100 ? 'Early' : 'Late',
+    rhythm: Math.abs(rhythm - TARGET_RHYTHM) <= 35 ? 'Perfect' : rhythm < TARGET_RHYTHM ? 'Fast' : 'Slow',
   };
 }
 
@@ -52,7 +66,7 @@ export function trackSwing() {
 export function simulateShot({ transition, rhythm, path, contact }, surface = surfaces.fairway) {
   const tempoError = Math.min(0.35, Math.abs(rhythm - TARGET_RHYTHM) / 1000);
   const impactError = Math.min(0.30, Math.abs(contact) / 130);
-  const carry = Math.round(145 * Math.min(1.12, transition / TARGET_PULL) * (1 - tempoError) * (1 - impactError) * surface.carry);
+  const carry = Math.round(145 * Math.max(0.28, Math.min(1.12, transition / 100)) * (1 - tempoError) * (1 - impactError) * surface.carry);
   const lateral = Math.round(carry * (contact * 0.012 - path * 0.004));
   const launch = lateral * 0.45 + path * carry * 0.003;
   return {
