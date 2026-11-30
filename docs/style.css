@@ -79,6 +79,7 @@ dd{margin:0;color:var(--cyan);font-weight:850;font-size:.86rem;font-variant-nume
 .controls{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:4}
 .controls summary{width:max-content;margin-left:auto;cursor:pointer;padding:.75rem .7rem;background:#101a21;border:1px solid #779aa7;font-weight:750;font-size:.8rem;min-height:44px}
 .controls summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.controls:not([open]) .control-panel{display:none}
 .control-panel{margin-top:5px;width:min(19rem,calc(100vw - 24px));max-height:calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;background:#101a21;border:1px solid #779aa7;box-shadow:0 8px 24px #0008}
 .device-controls{padding:6px}
 #shot-hud{color:var(--cyan);max-width:min(55vw,15rem);font-weight:700}
