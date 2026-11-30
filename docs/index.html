@@ -6,27 +6,37 @@
   <meta name="theme-color" content="#101a21">
   <meta name="description" content="An unofficial swing-stick trainer for PGA TOUR 2K25 players.">
   <title>Swing Lab — Practice Range</title>
-  <link rel="stylesheet" href="style.css?v=1.4">
-  <script type="module" src="app.mjs?v=1.4"></script>
+  <link rel="stylesheet" href="style.css?v=1.5">
+  <script type="module" src="app.mjs?v=1.5"></script>
 </head>
 <body>
   <main>
+    <details id="controls" class="controls">
+      <summary>Controls</summary>
+      <div class="control-panel">
+        <div class="settings">
+          <label>Mode<select id="mode"><option value="practice">Practice</option><option value="round">3-hole round</option></select></label>
+          <label>Course<select id="map"><option value="pines">Pine Valley</option><option value="dunes">Coastal Dunes</option><option value="desert">Desert Ridge</option></select></label>
+        </div>
+        <div class="play-controls" aria-label="Shot setup">
+          <label>Club<select id="club"></select></label>
+          <label>Shot<select id="shot"></select></label>
+          <label>Lie<select id="lie"><option value="fairway">Fairway</option><option value="rough">Heavy rough</option><option value="sand">Bunker</option><option value="green">Green</option></select></label>
+          <label>Wind<select id="wind"><option value="0">Calm</option><option value="1" selected>Course wind</option><option value="2">Strong</option></select></label>
+          <label class="aim">Aim <output id="aim-value" for="aim">0°</output><input id="aim" type="range" min="-35" max="35" value="0"></label>
+          <p id="shot-plan"></p>
+        </div>
+        <div class="device-controls">
+          <button id="lock" type="button" aria-pressed="false">Lock stick</button>
+          <button id="haptics" type="button">Test vibration</button>
+          <p id="device" role="status">Press a controller button to connect.</p>
+          <a href="https://github.com/arro000/swing-lab#how-it-works">Unofficial · Guide</a>
+        </div>
+      </div>
+    </details>
     <section class="range" aria-label="Practice range">
       <div id="course" class="course" aria-hidden="true"></div>
       <header class="scorebug"><h1>Swing Lab</h1><span id="hole-info">Practice · 145 yd</span><span id="round-score"></span></header>
-      <div class="settings">
-        <label>Mode<select id="mode"><option value="practice">Practice</option><option value="round">3-hole round</option></select></label>
-        <label>Course<select id="map"><option value="pines">Pine Valley</option><option value="dunes">Coastal Dunes</option><option value="desert">Desert Ridge</option></select></label>
-      </div>
-      <div class="play-controls" aria-label="Shot setup">
-        <label>Club<select id="club"></select></label>
-        <label>Shot<select id="shot"></select></label>
-        <label>Lie<select id="lie"><option value="fairway">Fairway</option><option value="rough">Heavy rough</option><option value="sand">Bunker</option><option value="green">Green</option></select></label>
-        <label>Wind<select id="wind"><option value="0">Calm</option><option value="1" selected>Course wind</option><option value="2">Strong</option></select></label>
-        <label class="aim">Aim <output id="aim-value" for="aim">0°</output><input id="aim" type="range" min="-35" max="35" value="0"></label>
-        <p id="shot-plan"></p>
-        <button id="advance" type="button" hidden>Next hole</button>
-      </div>
       <p id="graphics" class="graphics" hidden>3D unavailable · scoring still active</p>
       <section id="report" class="report" aria-labelledby="shot-title" hidden>
         <div class="shot-head"><div><h2 id="shot-title">Last shot</h2><p id="shot-context"></p></div><strong id="outcome" role="status"></strong></div>
@@ -48,15 +58,13 @@
             <span>Replay path ↻</span>
           </button>
         </div>
+        <button id="advance" type="button" hidden>Next hole</button>
       </section>
     </section>
     <section class="dock" aria-label="Swing controls">
       <p id="phase" role="status">READY</p>
+      <p id="shot-hud"></p>
       <p id="hint">Pull down. At target,<br>sweep straight up.</p>
-      <button id="lock" type="button" aria-pressed="false">Lock stick</button>
-      <button id="haptics" type="button">Test vibration</button>
-      <p id="device" role="status">Press a controller button to connect.</p>
-      <a href="https://github.com/arro000/swing-lab#how-it-works">Unofficial · Guide</a>
       <span id="keyboard-hint" hidden>Hold Down to pull back, then Up to swing. Left and Right steer.</span>
     </section>
     <div id="field" class="field">

@@ -21,7 +21,7 @@ Practice the shape and timing of a straight analog swing without loading a round
 
 ## How It Works
 
-1. Drag the dotted handle to place the stick, then select **Lock position** if you want to keep it there.
+1. Drag the dotted handle to place the stick, then open **Controls** and select **Lock stick** if you want to keep it there.
 2. Pull straight down and wait for 100% power, then sweep straight up without letting go. The ring changes color and drains on the forward stroke.
 3. Read **Last shot** for carry, total distance, offline yards, and the four swing metrics. Select **Replay path** to watch the stick move again against the ideal line.
 
@@ -35,7 +35,7 @@ Pair or plug in a controller, press a button while the page is open, then use th
 
 ## Play A Round
 
-Choose **3-hole round** to play a par 3, 4, and 5 in order. Pick a club and shot shape, adjust **Aim** to compensate for wind, and sweep through when the ring reaches the shot’s marked target. After each stroke, select **Play from here** to move to the ball’s new lie. Hole the ball to unlock the next tee. The score shows completed holes relative to par, plus strokes on the current hole.
+Open **Controls** and choose **3-hole round** to play a par 3, 4, and 5 in order. Pick a club and shot shape, adjust **Aim** to compensate for wind, and sweep through when the ring reaches the shot’s marked target. After each stroke, select **Play from here** to move to the ball’s new lie. Hole the ball to unlock the next tee. The score shows completed holes relative to par, plus strokes on the current hole. Shot results appear at the top, while the camera follows airborne shots from descent through rollout.
 
 Choose **Practice** to repeat a setup without moving the ball. Select **Green** to practice an eight-yard putt. The putter scales its maximum distance for short putts, rolls along the ground, and ignores wind. On full shots, crosswind adds drift and headwind or tailwind changes carry. Use **Calm** to isolate swing errors.
 

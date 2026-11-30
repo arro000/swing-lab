@@ -1,6 +1,6 @@
-import { clubs, distanceToPin, holes, lieAt, maxYards, playStroke, shots, windAt } from './golf.mjs?v=1.4';
-import { pulse, rightStick } from './controller.mjs?v=1.4';
-import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.4';
+import { clubs, distanceToPin, holes, lieAt, maxYards, playStroke, shots, windAt } from './golf.mjs?v=1.5';
+import { pulse, rightStick } from './controller.mjs?v=1.5';
+import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.5';
 
 const byId = id => document.getElementById(id);
 const [field, pad, stick, thumb, grip, lock, phase, trace, map, lie, report, charge, replay] =
@@ -12,6 +12,15 @@ let drag, swing, tracePoints, pointer, lastShot, replayFrame;
 let range, gamepad, controllerSwing = false, neutralSince, controllerArmed = true;
 let meterFrame, onTarget, mode;
 const device = byId('device');
+const controls = byId('controls');
+controls.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !controls.open) return;
+  controls.open = false;
+  controls.querySelector('summary').focus();
+});
+document.addEventListener('pointerdown', event => {
+  if (!controls.contains(event.target)) controls.open = false;
+});
 const controllerStatus = () => gamepad ? 'Controller ready · right stick'
   : navigator.getGamepads ? 'Press a controller button to connect.' : 'Controller input unavailable.';
 byId('haptics').addEventListener('click', async () => {
@@ -45,6 +54,7 @@ function setupView() {
   const tailText = tail ? `${Math.abs(tail)} mph ${tail < 0 ? 'head' : 'tail'}` : '';
   const windText = putting ? 'Wind off for putts' : [crossText, tailText].filter(Boolean).join(' · ') || 'Calm';
   byId('shot-plan').textContent = `${targetPower}% target · ${windText}`;
+  byId('shot-hud').textContent = `${clubs[club.value].name} · ${targetPower}% target`;
 }
 
 function formatDistance(yards, feet = false) {
@@ -137,7 +147,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=1.4').then(({ createRange }) => {
+import('./course.mjs?v=1.5').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
@@ -186,6 +196,7 @@ function animateMeter(time) {
 }
 
 function begin(input) {
+  controls.open = false;
   mode = input;
   onTarget = false;
   swing = trackSwing();

@@ -91,6 +91,7 @@ export function createRange(host) {
   scene.add(arc);
   host.append(renderer.domElement);
   let frame;
+  const lookAt = new THREE.Vector3();
 
   function render() { renderer.render(scene, camera); }
   function positionCamera() {
@@ -101,12 +102,12 @@ export function createRange(host) {
     const behind = putting ? 6 : 38;
     const look = putting ? Math.min(10, Math.max(2, Math.hypot(from.x, from.z + hole.length))) : 89;
     camera.position.set(from.x - dx * behind, putting ? 4.4 : 22, from.z - dz * behind);
-    camera.lookAt(from.x + dx * look, putting ? 0 : 9, from.z + dz * look);
+    lookAt.set(from.x + dx * look, putting ? 0 : 9, from.z + dz * look);
+    camera.lookAt(lookAt);
   }
   function resize() {
     const { clientWidth: width, clientHeight: height } = host;
     camera.aspect = width / height;
-    positionCamera();
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     render();
@@ -121,7 +122,14 @@ export function createRange(host) {
       points.set([x, y, z], i * 3);
     }
     trail.attributes.position.needsUpdate = true;
+    positionCamera();
+    const teeCamera = camera.position.clone();
+    const teeLook = lookAt.clone();
+    const chaseCamera = new THREE.Vector3();
+    const chaseLook = new THREE.Vector3();
     const impact = shot.ground(0);
+    const origin = shot.at(0);
+    const heading = new THREE.Vector2(impact.x - origin.x, impact.z - origin.z).normalize();
     landing.position.set(impact.x, 0.16, impact.z);
     landing.visible = false;
     const start = performance.now();
@@ -133,6 +141,15 @@ export function createRange(host) {
       const progress = shot.putting ? 1 - (1 - elapsed / duration) ** 2 : t;
       const point = shot.putting ? shot.ground(progress) : roll > 0 ? shot.ground(1 - (1 - roll) ** 2) : shot.at(t);
       ball.position.set(point.x, elapsed === duration && shot.holed ? -0.10 : point.y, point.z);
+      if (!shot.putting && t > 0.5) {
+        const blend = THREE.MathUtils.smoothstep(t, 0.5, 0.82);
+        // Keep the ball below the top HUD and bring the landing area into view.
+        chaseCamera.set(point.x - heading.x * 17 + heading.y * 6, point.y * 0.52 + 12,
+          point.z - heading.y * 17 - heading.x * 6);
+        chaseLook.set(point.x + heading.x * 8, point.y * 0.76 + 1.5, point.z + heading.y * 8);
+        camera.position.lerpVectors(teeCamera, chaseCamera, blend);
+        camera.lookAt(lookAt.lerpVectors(teeLook, chaseLook, blend));
+      }
       trail.setDrawRange(0, Math.floor(progress * 64) + 1);
       landing.visible = !shot.putting && t === 1;
       render();
