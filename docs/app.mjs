@@ -41,7 +41,7 @@ function revealReport() {
   report.hidden = false;
   pill.hidden = true;
   reportTimer = setTimeout(() => {
-    if (!report.hidden) { report.hidden = true; pill.hidden = Boolean(lastShot); }
+    if (!report.hidden) { report.hidden = true; pill.hidden = !lastShot; }
   }, 7000);
 }
 pill.addEventListener('click', revealReport);
