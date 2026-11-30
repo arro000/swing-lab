@@ -1,11 +1,16 @@
-import { axis, clampStick, trackSwing } from './swing.mjs';
+import { axis, clampStick, simulateShot, trackSwing } from './swing.mjs';
 
 const byId = id => document.getElementById(id);
 const [field, pad, stick, thumb, grip, lock, phase, trace, summary] =
   ['field', 'pad', 'stick', 'thumb', 'grip', 'lock', 'phase', 'trace', 'summary'].map(byId);
 const zero = { x: 0, y: 0 };
-let position = { x: 0.5, y: 0.5 };
+let position = { x: 0.86, y: 0.5 };
 let drag, swing, tracePoints, pointer;
+let playShot, lastShot;
+import('./course.mjs').then(({ createRange }) => {
+  playShot = createRange(byId('course'));
+  if (lastShot) playShot(lastShot);
+}).catch(() => { byId('graphics').hidden = false; });
 const keys = new Set();
 let frame, lastTime, forward = 0, sideways = 0;
 const radius = () => stick.clientWidth * 0.368;
@@ -61,35 +66,36 @@ function sample({ x, y }, time) {
   byId('transition').textContent = `${result.transition}%`;
   byId('rhythm').textContent = `${result.rhythm} ms`;
   byId('contact').textContent = degrees(result.contact);
-  summary.textContent = Math.abs(result.path) <= 5 && Math.abs(result.contact) <= 5 &&
-    Math.abs(result.transition - 84) <= 6 && Math.abs(result.rhythm - 270) <= 45
-    ? 'On target.' : 'Swing recorded. Follow the guide on your next rep.';
-  setPhase('COMPLETE');
+  lastShot = simulateShot(result);
+  byId('carry').textContent = `${lastShot.carry} yd`;
+  const { lateral } = lastShot;
+  summary.textContent = `Carry · ${lateral ? `${Math.abs(lateral)} yd ${lateral < 0 ? 'left' : 'right'}` : 'on line'}`;
+  playShot?.(lastShot);
+  setPhase('LAST SHOT');
   swing = undefined;
 }
 
 stick.addEventListener('pointerdown', event => {
   if (event.button !== 0 || pointer !== undefined || keys.size || drag) return;
-  pointer = event.pointerId;
-  stick.setPointerCapture(pointer);
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  stick.setPointerCapture(pointer.id);
   begin();
 });
 function samplePointer(event) {
-  const bounds = stick.getBoundingClientRect();
-  sample(clampStick((event.clientX - bounds.left - bounds.width / 2) / radius(),
-    (event.clientY - bounds.top - bounds.height / 2) / radius()), event.timeStamp);
+  sample(clampStick((event.clientX - pointer.x) / radius(),
+    (event.clientY - pointer.y) / radius()), event.timeStamp);
 }
 stick.addEventListener('pointermove', event => {
-  if (event.pointerId !== pointer) return;
+  if (event.pointerId !== pointer?.id) return;
   for (const entry of event.getCoalescedEvents?.().length ? event.getCoalescedEvents() : [event]) {
     samplePointer(entry);
   }
 });
 stick.addEventListener('pointerup', event => {
-  if (event.pointerId === pointer) samplePointer(event);
+  if (event.pointerId === pointer?.id) samplePointer(event);
 });
 stick.addEventListener('lostpointercapture', event => {
-  if (event.pointerId !== pointer) return;
+  if (event.pointerId !== pointer?.id) return;
   pointer = undefined;
   finish();
 });
@@ -99,6 +105,7 @@ lock.addEventListener('click', () => {
   if (drag) grip.releasePointerCapture(drag.id);
   drag = undefined;
   lock.setAttribute('aria-pressed', locked);
+  lock.textContent = locked ? 'Stick locked' : 'Lock stick';
   grip.hidden = locked;
 });
 grip.addEventListener('pointerdown', event => {

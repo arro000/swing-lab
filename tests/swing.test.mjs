@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { axis, clampStick, trackSwing } from '../docs/swing.mjs';
+import { axis, clampStick, simulateShot, trackSwing } from '../docs/swing.mjs';
 
 const at = depth => ({ x: axis.x * depth, y: axis.y * depth });
 
@@ -29,4 +29,13 @@ test('reports signed deviations and clamps input to analog range', () => {
   assert.deepEqual(swing.sample({ x: 0, y: -1 }, 400), {
     path: 28, transition: 88, rhythm: 291, contact: -28,
   });
+});
+
+test('maps clean swings to the target and imperfect swings to a shorter, wider flight', () => {
+  const clean = simulateShot({ path: 0, transition: 84, rhythm: 270, contact: 0 });
+  assert.deepEqual(clean.at(1), { x: 0, y: 0.38, z: -145 });
+  assert.ok(clean.at(0.5).y > clean.at(1).y);
+  const miss = simulateShot({ path: -3, transition: 75, rhythm: 390, contact: 8 });
+  assert.ok(miss.carry < 145 && miss.lateral > 0);
+  assert.equal(miss.at(1).x, miss.lateral);
 });

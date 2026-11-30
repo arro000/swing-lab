@@ -39,3 +39,19 @@ export function trackSwing() {
     phase: () => turn.depth <= -0.45 ? 'SWEEP FORWARD' : 'PULL BACK',
   };
 }
+
+// shortcut: a tuned practice trajectory, not aerodynamics; revisit if club or wind controls are added.
+export function simulateShot({ transition, rhythm, path, contact }) {
+  const tempoError = Math.min(0.35, Math.abs(rhythm - 270) / 1000);
+  const impactError = Math.min(0.30, Math.abs(contact) / 130);
+  const carry = Math.round(145 * Math.min(1.12, transition / 84) * (1 - tempoError) * (1 - impactError));
+  const lateral = Math.round(carry * (contact * 0.012 - path * 0.004));
+  const launch = lateral * 0.45 + path * carry * 0.003;
+  return {
+    carry, lateral,
+    at(t) {
+      return { x: launch * t + (lateral - launch) * t * t,
+        y: 0.38 + 0.68 * carry * t * (1 - t), z: -carry * t };
+    },
+  };
+}

@@ -14,7 +14,8 @@ Practice the shape and timing of an angled analog swing without loading a round.
 ## Highlights
 
 - **Analog-style stick** with circular travel, a visible target line, and a trace of your last swing.
-- **Movable, lockable controls** so you can position the stick for your thumb or mouse.
+- **Thumb-height controls** with a compact stick you can move left or right and lock in place.
+- **Three.js practice range** with a ball tracer, landing marker, and simulated carry and lateral miss.
 - **Four post-swing metrics** inspired by EvoSwing: swing path, transition, rhythm, and contact.
 - **Touch, mouse, and keyboard** support in a layout that adapts to the screen.
 
@@ -22,11 +23,11 @@ Practice the shape and timing of an angled analog swing without loading a round.
 
 1. Drag the dotted handle to place the stick, then select **Lock position** if you want to keep it there.
 2. Pull down-left to the hollow ring. Without letting go, sweep up-right to the solid dot.
-3. Read **Last swing**: path and contact show angle error; transition shows peak pull; rhythm shows the time from peak pull to contact.
+3. Read **Last shot**: path and contact show angle error; transition shows peak pull; rhythm shows the time from peak pull to contact.
 
 On a keyboard, tab to the handle and use the arrow keys to move the stick. To swing, tab to the stick, hold **Down** to pull back, then switch to **Up** to sweep forward. **Left** and **Right** steer across the guide.
 
-The targets (84% pull and 270 ms forward stroke) are Swing Lab practice targets, not official game timings or scoring. Swing Lab is independent and doesn't connect to PGA TOUR 2K25 or simulate ball flight.
+The targets (84% pull and 270 ms forward stroke) are Swing Lab practice targets, not official game timings or scoring. The 7-iron flight is a simplified simulation, not the game’s physics. The interface takes inspiration from [2K’s gameplay trailer](https://www.youtube.com/watch?v=9okRdqlh3_Q), but all visuals are original and Swing Lab does not connect to the game. The 3D view requires WebGL 2; swing metrics still work without it.
 
 ## Run Locally
 
@@ -49,8 +50,8 @@ No accounts, analytics, or uploads. Stick position and swing results are held in
 ## Project Structure
 
 - `docs/` — static app and swing metrics; GitHub Pages serves this directory from `main`.
-- `tests/` — tests for input clamping and the four metrics.
+- `tests/` — tests for input clamping, scoring, and shot simulation.
 
 ## License
 
-[MIT](LICENSE). PGA TOUR 2K25 and EvoSwing are referenced for identification only. This is not an official or endorsed product.
+[MIT](LICENSE). The bundled [Three.js 0.179.1](https://github.com/mrdoob/three.js/tree/r179) is [MIT licensed](docs/vendor/LICENSE). PGA TOUR 2K25 and EvoSwing are referenced for identification only. This is not an official or endorsed product.
