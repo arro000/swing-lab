@@ -1,13 +1,13 @@
 // Practice targets, not timing values from the game.
 export const CHARGE_MS = 720;
 export const TARGET_RHYTHM = 240;
-const contactDepth = 0.84;
+export const contactDepth = 0.84;
 
 export const surfaces = {
-  fairway: { name: 'Fairway', carry: 1, roll: 0.055, color: 0xa6c776 },
-  green: { name: 'Green', carry: 1, roll: 0.075, color: 0xadd179 },
-  rough: { name: 'Heavy rough', carry: 0.78, roll: 0.025, color: 0x527540 },
-  sand: { name: 'Bunker', carry: 0.56, roll: 0.015, color: 0xe8d5a7 },
+  fairway: { name: 'Fairway', carry: 1, roll: 0.055, window: 14 },
+  green: { name: 'Green', carry: 1, roll: 0.075, window: 12 },
+  rough: { name: 'Heavy rough', carry: 0.78, roll: 0.025, window: 10 },
+  sand: { name: 'Bunker', carry: 0.56, roll: 0.015, window: 7 },
 };
 
 export function clampStick(x, y) {
@@ -34,10 +34,17 @@ export function trackSwing() {
           released = Math.max(previous.time, time - 40);
         }
       }
-      if (released !== undefined && point.y <= -contactDepth) {
+      // A large diagonal can hit the forward semicircle without reaching its top.
+      if (released !== undefined && point.y <= -.40 && Math.hypot(point.x, point.y) >= contactDepth) {
         done = true;
-        const into = (previous.y + contactDepth) / (previous.y - point.y);
-        const impact = { x: previous.x + (point.x - previous.x) * into, y: -contactDepth };
+        const dx = point.x - previous.x, dy = point.y - previous.y;
+        const a = dx * dx + dy * dy;
+        const b = previous.x * dx + previous.y * dy;
+        const c = previous.x ** 2 + previous.y ** 2 - contactDepth ** 2;
+        const ring = a ? (-b + Math.sqrt(Math.max(0, b * b - a * c))) / a : 0;
+        const forward = previous.y > -.40 ? (-.40 - previous.y) / dy : 0;
+        const into = Math.max(0, Math.min(1, Math.max(ring, forward)));
+        const impact = { x: previous.x + dx * into, y: previous.y + dy * into };
         return {
           path: deviation(peak),
           transition: Math.round(powerAt(time)),
@@ -55,12 +62,27 @@ export function trackSwing() {
 }
 
 export function gradeSwing({ path, contact, rhythm, transition }, target = 100) {
-  const angle = value => Math.abs(value) <= 3 ? 'Perfect' : value < 0 ? 'Left' : 'Right';
+  function grade(error, tolerance, low, high) {
+    if (Math.abs(error) <= tolerance) return 'Perfect';
+    return error < 0 ? low : high;
+  }
   return {
-    contact: angle(contact), path: angle(path),
-    transition: Math.abs(transition - target) <= 4 ? 'Perfect' : transition < target ? 'Early' : 'Late',
-    rhythm: Math.abs(rhythm - TARGET_RHYTHM) <= 35 ? 'Perfect' : rhythm < TARGET_RHYTHM ? 'Fast' : 'Slow',
+    contact: grade(contact, 3, 'Left', 'Right'), path: grade(path, 3, 'Left', 'Right'),
+    transition: grade(transition - target, 4, 'Early', 'Late'),
+    rhythm: grade(rhythm - TARGET_RHYTHM, 35, 'Fast', 'Slow'),
   };
+}
+
+export function swingMiss({ contact, path }, lie, random) {
+  const window = surfaces[lie].window;
+  const excess = angle => Math.sign(angle) * Math.max(0, Math.abs(angle) - window);
+  const impact = excess(contact), backswing = excess(path) * .55;
+  const dominant = Math.abs(impact) >= Math.abs(backswing) ? impact : backswing;
+  const severity = Math.min(1, Math.abs(dominant) / 18);
+  const base = contact * .012 + path * .003;
+  if (!severity) return { offset: base, quality: 1, mishit: false };
+  return { offset: base + Math.sign(dominant) * severity * (.50 + .28 * random()),
+    quality: 1 - severity * (.16 + .22 * random()), mishit: true };
 }
 
 export function swingEfficiency({ rhythm, contact }) {

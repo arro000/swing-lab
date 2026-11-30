@@ -56,3 +56,14 @@ test('D-pad and advance act once per press with standard controller mapping', ()
   assert.deepEqual(controllerActions(buttons, []), { club: -1, shot: 1, advance: true, shape: 0 });
   assert.deepEqual(controllerActions(buttons, buttons.map(button => button.pressed)), { club: 0, shot: 0, advance: false, shape: 0 });
 });
+
+
+test('a diagonal downswing can miss the acceptance arc and still produce contact', () => {
+  const swing = trackSwing();
+  swing.sample({ x: 0, y: .9 }, 100);
+  swing.sample({ x: 0, y: .4 }, 820);
+  swing.sample({ x: .25, y: 0 }, 920);
+  const result = swing.sample({ x: .8, y: -.6 }, 1020);
+  assert.ok(result.contact > 35);
+  assert.ok(Math.abs(Math.hypot(result.impact.x, result.impact.y) - .84) < .00001);
+});

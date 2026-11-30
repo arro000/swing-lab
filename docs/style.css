@@ -14,7 +14,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .stick:active,.grip:active{cursor:grabbing}
 .dial{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none;fill:none}
 .outer-ring{stroke:#5597a9;stroke-width:2}.inner-ring{stroke:#354c5b}.guide{stroke:#b4e6f1;stroke-dasharray:3 5}
-.back-target{stroke:var(--cyan);stroke-width:3}.forward-target{fill:var(--cyan)}
+.back-target{stroke:var(--cyan);stroke-width:3}
+.acceptance-track{stroke:#6e818a;stroke-width:2;stroke-dasharray:3 4}
+.acceptance{fill:none;stroke:#a4f4ab;stroke-width:6;stroke-linecap:round}
+.outside-arc .acceptance,.acceptance.outside-arc{stroke:#ffae87}
 #trace{fill:none;stroke:#ffdc89;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
 .thumb{position:absolute;left:50%;top:50%;width:27%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:1px solid #94cddd;background:radial-gradient(circle at 35% 30%,#526c7b,#243944 78%);box-shadow:0 3px 9px #0009;pointer-events:none}
 .grip{display:grid;place-items:center;width:56px;height:44px;margin:2px auto 0;border:1px solid #627e8a;border-radius:5px;background:#14212b;color:var(--muted);font-size:1.3rem;cursor:grab;touch-action:none}
@@ -142,3 +145,5 @@ dd{margin:0;color:var(--cyan);font-weight:850;font-size:.86rem;font-variant-nume
 #advance{width:auto;padding:0 .65rem;border-radius:3px;font-size:.75rem}
 .scorebug{width:max-content;max-width:100%}
 .scorebug span{overflow-wrap:anywhere}
+
+#lie-hud{font-size:.65rem;font-weight:650;color:var(--muted);max-width:min(38vw,16rem)}

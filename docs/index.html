@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101a21">
   <meta name="description" content="An unofficial swing-stick trainer for PGA TOUR 2K25 players.">
   <title>Swing Lab — Practice Range</title>
-  <link rel="stylesheet" href="style.css?v=2.0">
-  <script type="module" src="app.mjs?v=2.0"></script>
+  <link rel="stylesheet" href="style.css?v=2.1">
+  <script type="module" src="app.mjs?v=2.1"></script>
 </head>
 <body>
   <main>
@@ -60,6 +60,7 @@
           <div class="shot-views"><button type="button" id="replay" class="replay" aria-label="Replay stick path">
             <svg viewBox="-92 -92 184 184" aria-hidden="true">
               <circle r="86" class="inner-ring"/><path d="M0 76V-76" class="guide"/>
+              <path id="replay-acceptance" class="acceptance"/>
               <polyline id="trace"/><circle id="trace-dot" r="7" visibility="hidden"/>
             </svg>
             <span>Stick replay ↻</span>
@@ -102,7 +103,7 @@
         <div class="power-value" aria-hidden="true"><strong id="power">0%</strong><span>POWER</span></div>
       </div>
       <p id="phase" role="status">READY</p>
-      <p id="shot-hud"></p>
+      <div class="shot-setup"><p id="shot-hud"></p><p id="lie-hud"></p></div>
       <p id="hint">Drag the field to aim.<br>Pull down, then up to swing.</p>
       <span id="keyboard-hint" hidden>Hold Down to pull back, then Up to swing. Left and Right steer.</span>
     </section>
@@ -113,7 +114,8 @@
             <circle r="91" class="outer-ring"/>
             <path d="M0 75V-75" class="guide"/>
             <circle cy="67.2" r="8" class="back-target"/>
-            <circle cy="-67.2" r="8" class="forward-target"/>
+            <path d="M-67.2 0 A67.2 67.2 0 0 1 67.2 0" class="acceptance-track"/>
+            <path id="acceptance" class="acceptance"/>
           </svg>
           <span id="thumb" class="thumb" aria-hidden="true"></span>
         </button>

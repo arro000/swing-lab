@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ballLift, clubs, distanceToPin, holes, lieAt, playStroke, shotProfile, shots } from '../docs/golf.mjs';
+import { ballLift, clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shotProfile, shots } from '../docs/golf.mjs';
 
 import { heightAt, layoutFor, slopeAt, surfaceHeight } from '../docs/terrain.mjs';
 
@@ -107,4 +107,45 @@ test('a hill intercepts a punch shot and water stops rollout', () => {
   assert.equal(wet.water, true);
   assert.deepEqual(wet.finish, wet.ground(1));
   assert.equal(wet.finish.y, pond.level + ballLift(false));
+});
+
+
+test('round presets pick a reachable club for the lie and a safe direction for the dogleg', () => {
+  const pines = { ...tee, hole: holes[0], wind: 1 };
+  assert.deepEqual(recommendShot(pines), { club: 'iron', type: 'normal', aim: 0 });
+  const dunes = { ...pines, hole: holes[1] };
+  const drive = recommendShot(dunes);
+  assert.equal(drive.club, 'driver');
+  assert.ok(drive.aim > 0);
+  const plan = planShot({ ...dunes, aim: drive.aim, club: clubs[drive.club], type: shots[drive.type] });
+  assert.equal(lieAt(dunes.hole, plan.shot.finish), 'fairway');
+  assert.equal(recommendShot({ ...pines, lie: 'sand', from: layoutFor(pines.hole).bunkers[0] }).club, 'wedge');
+  assert.deepEqual(recommendShot({ ...pines, lie: 'green' }), { club: 'putter', type: 'putt', aim: 0 });
+});
+
+test('the preview is exactly a clean stroke at selected power, including rollout', () => {
+  const setup = { ...tee, hole: holes[0], club: clubs.iron, wind: 1 };
+  const preset = planShot(setup);
+  assert.ok(preset.power >= 85 && preset.power < 100);
+  for (const { power, shot } of [preset, planShot(setup, 50)]) {
+    const actual = playStroke({ ...clean, transition: power }, setup, () => assert.fail('clean stroke is deterministic'));
+    assert.deepEqual(actual.at(.5), shot.at(.5));
+    assert.deepEqual(actual.ground(.75), shot.ground(.75));
+    assert.deepEqual(actual.finish, shot.finish);
+  }
+  const from = { x: 0, z: 8 - setup.hole.length };
+  const putt = planShot({ ...setup, from, lie: 'green', club: clubs.putter, type: shots.putt });
+  assert.ok(putt.power > 30 && putt.power < 95);
+  assert.ok(distanceToPin(setup.hole, putt.shot.finish) < 1);
+});
+
+test('a large off-arc swing disperses to the same side and loses distance', () => {
+  const cleanShot = playStroke(clean, tee);
+  const run = (contact, seed) => playStroke({ ...clean, contact }, tee, () => seed);
+  const right = run(34, .1), furtherRight = run(34, .95);
+  assert.ok(right.mishit && right.lateral > cleanShot.lateral + 65);
+  assert.ok(furtherRight.carry < right.carry && furtherRight.finish.x !== right.finish.x);
+  assert.ok(run(-34, .4).lateral < -65);
+  assert.equal(run(10, 0).mishit, false);
+  assert.equal(playStroke({ ...clean, contact: 10 }, { ...tee, lie: 'sand' }, () => .5).mishit, true);
 });

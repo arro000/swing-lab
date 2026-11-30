@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 
-import { ballLift } from './golf.mjs?v=2.0';
-import { buildLandscape, createSky } from './landscape.mjs?v=2.0';
-import { heightAt, layoutFor, slopeAt, surfaceHeight, waterAt } from './terrain.mjs?v=2.0';
+import { ballLift } from './golf.mjs?v=2.1';
+import { buildLandscape, createSky } from './landscape.mjs?v=2.1';
+import { heightAt, layoutFor, slopeAt, surfaceHeight, waterAt } from './terrain.mjs?v=2.1';
 
 export function createRange(host) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -94,6 +94,29 @@ export function createRange(host) {
   const arc = new THREE.Line(trail, new THREE.LineBasicMaterial({ color: 0xb4f3ff, depthTest: false }));
   arc.frustumCulled = false;
   scene.add(arc);
+  const forecast = new THREE.BufferGeometry();
+  forecast.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points.length), 3));
+  const stepsAlong = new Float32Array(points.length / 3);
+  forecast.setAttribute('lineDistance', new THREE.BufferAttribute(stepsAlong, 1));
+  const previewArc = new THREE.Line(forecast, new THREE.LineDashedMaterial({ color: 0xffefa0 }));
+  previewArc.frustumCulled = false;
+  previewArc.visible = false;
+  scene.add(previewArc);
+  let lastSize = 0;
+
+  function traceShot(shot, geometry, visit, lift = 0) {
+    const positions = geometry.attributes.position;
+    const rollStart = shot.putting ? 0 : flightSteps;
+    const steps = rollStart + rollSteps;
+    for (let i = 0; i <= steps; i++) {
+      const point = i < rollStart ? shot.at(i / flightSteps) : shot.ground((i - rollStart) / rollSteps);
+      visit(point, i);
+      positions.setXYZ(i, point.x, point.y + lift, point.z);
+    }
+    positions.needsUpdate = true;
+    return steps + 1;
+  }
+
   host.append(renderer.domElement);
   let frame, chaseEnabled, flightBounds, overview, gridFrame;
   const lookAt = new THREE.Vector3();
@@ -133,19 +156,12 @@ export function createRange(host) {
   function play(shot, onChase, onPosition) {
     chaseEnabled = true;
     overview = false;
-    aimMarker.visible = false;
+    previewArc.visible = aimMarker.visible = false;
     let chasing = false;
     cancelAnimationFrame(frame);
-    const steps = shot.putting ? rollSteps : flightSteps + rollSteps;
     flightBounds = new THREE.Box3();
     const vector = new THREE.Vector3();
-    for (let i = 0; i <= steps; i++) {
-      const rollStart = shot.putting ? 0 : flightSteps;
-      const point = i < rollStart ? shot.at(i / flightSteps) : shot.ground((i - rollStart) / rollSteps);
-      points.set([point.x, point.y, point.z], i * 3);
-      flightBounds.expandByPoint(vector.set(point.x, point.y, point.z));
-    }
-    trail.attributes.position.needsUpdate = true;
+    lastSize = traceShot(shot, trail, ({ x, y, z }) => flightBounds.expandByPoint(vector.set(x, y, z)));
     positionCamera();
     const teeCamera = camera.position.clone();
     const teeLook = lookAt.clone();
@@ -210,6 +226,7 @@ export function createRange(host) {
     const pinBearing = Math.atan2(-from.x, hole.length + from.z);
     view = { hole, from, putting, pinBearing, bearing: pinBearing, distance: 1 };
     flightBounds = undefined;
+    previewArc.visible = aimMarker.visible = false;
     overview = false;
     if (terrain) terrain.visible = false;
     if (!terrainCache.has(key)) {
@@ -265,21 +282,41 @@ export function createRange(host) {
     }
     gridFrame = requestAnimationFrame(animateGreen);
   }
-  function setAim(bearing, distance) {
+  function setAim(bearing, shot) {
     const { from, putting } = view;
+    cancelAnimationFrame(frame);
+    frame = undefined;
+    trail.setDrawRange(0, 0);
+    landing.visible = false;
+    const origin = shot.at(0);
+    ball.position.set(origin.x, origin.y, origin.z);
+    ball.visible = true;
     view.bearing = bearing;
-    view.distance = distance;
-    placeOnGround(aimMarker, from.x + Math.sin(bearing) * distance, from.z - Math.cos(bearing) * distance, .19);
-    aimMarker.scale.setScalar(putting ? 0.32 : Math.max(0.65, distance / 90));
-    aimMarker.visible = !frame;
-    if (!frame) resetCamera();
-    return !frame;
+    const { x, z } = shot.finish;
+    view.distance = Math.hypot(x - from.x, z - from.z);
+    placeOnGround(aimMarker, x, z, .19);
+    aimMarker.scale.setScalar(putting ? 0.32 : Math.max(0.65, view.distance / 90));
+    aimRing.material.color.setHex(shot.water ? 0xff976f : 0xffe076);
+    let previous = origin;
+    let length = 0;
+    const count = traceShot(shot, forecast, (point, i) => {
+      length += Math.hypot(point.x - previous.x, point.y - previous.y, point.z - previous.z);
+      stepsAlong[i] = length;
+      previous = point;
+    }, putting ? .12 : 0);
+    forecast.attributes.lineDistance.needsUpdate = true;
+    forecast.setDrawRange(0, count);
+    previewArc.material.dashSize = Math.max(.13, length / 42);
+    previewArc.material.gapSize = previewArc.material.dashSize * .6;
+    previewArc.visible = aimMarker.visible = true;
+    resetCamera();
   }
   function frameShot() {
     if (!flightBounds) return false;
     chaseEnabled = false;
     overview = true;
-    aimMarker.visible = false;
+    previewArc.visible = aimMarker.visible = false;
+    if (!frame) trail.setDrawRange(0, lastSize);
     const center = flightBounds.getCenter(new THREE.Vector3());
     const size = flightBounds.getSize(new THREE.Vector3());
     const distance = Math.max(size.x / camera.aspect, size.z, 5) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
@@ -295,7 +332,6 @@ export function createRange(host) {
   function resetCamera() {
     chaseEnabled = false;
     overview = false;
-    if (!frame) aimMarker.visible = true;
     positionCamera();
     render();
   }

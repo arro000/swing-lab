@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { fairwayEdge, greenRadius, heightAt, layoutFor, lieAt, oval, smooth } from './terrain.mjs?v=2.0';
+import { fairwayEdge, greenRadius, heightAt, layoutFor, lieAt, oval, smooth } from './terrain.mjs?v=2.1';
 
 const noise = `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

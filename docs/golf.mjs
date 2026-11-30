@@ -1,6 +1,6 @@
-import { lieAt, slopeAt, surfaceHeight } from './terrain.mjs?v=2.0';
+import { lieAt, slopeAt, surfaceHeight } from './terrain.mjs?v=2.1';
 export { lieAt };
-import { surfaces, swingEfficiency, TARGET_RHYTHM } from './swing.mjs?v=2.0';
+import { surfaces, swingEfficiency, swingMiss, TARGET_RHYTHM } from './swing.mjs?v=2.1';
 
 export const holes = [
   { map: 'pines', name: 'Pine Valley', par: 3, length: 145, width: 29, wind: [5, 0], slope: { x: 0.011, z: -0.018 } },
@@ -50,15 +50,16 @@ export function shotProfile({ hole, from, club, type, lie, aim, wind, strike = {
 
 export const ballLift = putting => putting ? 0.17 : 0.38;
 
-export function playStroke(metrics, setup) {
+export function playStroke(metrics, setup, random = Math.random) {
   const { hole, from, club, strike = { x: 0 } } = setup;
   const profile = shotProfile(setup);
   const { putting, bearing, cross, apex, air } = profile;
   const power = Math.max(0, Math.min(putting ? 1 : 1.12, metrics.transition / 100));
   const quality = putting ? 1 - Math.min(0.1, Math.abs(metrics.rhythm - TARGET_RHYTHM) / 1800) : swingEfficiency(metrics);
-  const plannedCarry = profile.carry * power * quality;
-  const plannedRoll = (putting ? maxYards(club, setup.type, setup.lie, distanceToPin(hole, from)) : profile.roll) * power * quality;
-  const lateral = (metrics.contact * 0.012 - metrics.path * 0.004) * (plannedCarry + plannedRoll) * (putting ? 0.48 : 1);
+  const miss = swingMiss(metrics, setup.lie, random);
+  const plannedCarry = profile.carry * power * quality * miss.quality;
+  const plannedRoll = (putting ? maxYards(club, setup.type, setup.lie, distanceToPin(hole, from)) : profile.roll) * power * quality * miss.quality;
+  const lateral = miss.offset * (plannedCarry + plannedRoll) * (putting ? 0.48 : 1);
   const drift = cross * air * plannedCarry * 0.009;
   const curve = putting ? 0 : strike.x * plannedCarry * 0.10;
   const sin = Math.sin(bearing), cos = Math.cos(bearing);
@@ -140,5 +141,62 @@ export function playStroke(metrics, setup) {
     return flight(t * airEnd);
   }
   return { at, ground, finish, holed, water, carry, total: carry + rolled,
-    lateral: (finish.x - from.x) * cos + (finish.z - from.z) * sin, putting };
+    lateral: (finish.x - from.x) * cos + (finish.z - from.z) * sin, putting, mishit: miss.mishit };
+}
+
+
+export const previewStroke = (setup, transition) => playStroke({ transition, rhythm: TARGET_RHYTHM, path: 0, contact: 0 }, setup);
+
+function forwardYards({ hole, from, aim, wind }, { finish }) {
+  const { bearing } = windAt(hole, from, aim, wind);
+  return (finish.x - from.x) * Math.sin(bearing) - (finish.z - from.z) * Math.cos(bearing);
+}
+
+export function recommendShot(setup) {
+  if (setup.lie === 'green') return { club: 'putter', type: 'putt', aim: 0 };
+  const distance = distanceToPin(setup.hole, setup.from);
+  const options = [['wedge', 'chip'], ['wedge', 'flop'], ['wedge', 'normal']];
+  if (setup.lie !== 'sand') options.push(['iron', 'normal'], ['driver', 'normal']);
+  let best = -Infinity, choice;
+  for (const [club, type] of options) {
+    // Try either side on long shots: the straight line to the pin can cross a hazard or miss a dogleg.
+    const angles = distance > 150 && (club === 'driver' || club === 'iron') ? [0, -12, 12] : [0];
+    for (const aim of angles) {
+      const trial = { ...setup, aim, club: clubs[club], type: shots[type] };
+      const shot = previewStroke(trial, 100);
+      if (!shot.water && aim === 0 && forwardYards(trial, shot) >= distance - 1) return { club, type, aim };
+      const landing = lieAt(setup.hole, shot.finish);
+      const bonus = { green: 20, fairway: 10, rough: 0, sand: -16, water: -500 }[landing];
+      const score = bonus - distanceToPin(setup.hole, shot.finish);
+      if (score > best) { best = score; choice = { club, type, aim }; }
+    }
+  }
+  return choice;
+}
+
+export function planShot(setup, manualPower) {
+  if (manualPower !== undefined) {
+    const power = Math.round(manualPower);
+    return { power, shot: previewStroke(setup, power) };
+  }
+  const distance = distanceToPin(setup.hole, setup.from);
+  let power = 100, shot = previewStroke(setup, power);
+  const miss = trial => Math.abs(distance - forwardYards(setup, trial));
+  let closest = miss(shot);
+  if (forwardYards(setup, shot) < distance && !shot.water) return { power, shot };
+  // shortcut: refine along the aim line, not a search of every power across every obstacle.
+  let low = 5, high = 99;
+  while (low <= high) {
+    const test = (low + high) >> 1;
+    const preview = previewStroke(setup, test);
+    const error = miss(preview);
+    if (shot.water !== preview.water ? !preview.water : error < closest) {
+      power = test;
+      shot = preview;
+      closest = error;
+    }
+    if (preview.water || forwardYards(setup, preview) >= distance) high = test - 1;
+    else low = test + 1;
+  }
+  return { power, shot };
 }
