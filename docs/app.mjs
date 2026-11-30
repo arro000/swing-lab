@@ -475,9 +475,12 @@ function useControllerButtons() {
   const actions = controllerActions(buttons, previousButtons);
   previousButtons = Array.from(buttons, button => button.pressed);
   if (swing || pointer !== undefined || drag || document.hidden) return;
+  if (actions.shape) {
+    shapePanel.open = !shapePanel.open;
+    if (shapePanel.open) shapePanel.querySelector('summary').focus();
+  }
   if (pending) {
     if (actions.advance) advance.click();
-    if (actions.shape) { shapePanel.open = !shapePanel.open; shapePanel.querySelector('summary').focus(); }
     return;
   }
   const change = (select, direction) => {
