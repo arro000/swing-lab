@@ -1,5 +1,5 @@
 import { clubs, distanceToPin, holes, lieAt, maxYards, playStroke, shots, windAt } from './golf.mjs?v=1.6';
-import { controllerActions, pulse, rightStick } from './controller.mjs?v=1.7';
+import { controllerActions, pulse, rightStick } from './controller.mjs?v=1.8';
 import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.5';
 
 const byId = id => document.getElementById(id);
@@ -33,6 +33,18 @@ for (const [select, options] of [[club, clubs], [type, shots]]) {
   for (const [key, option] of Object.entries(options)) select.add(new Option(option.name, key));
 }
 const powerMeter = byId('power-meter');
+const shapePanel = byId('shape');
+const pill = byId('shot-pill');
+let reportTimer;
+function revealReport() {
+  clearTimeout(reportTimer);
+  report.hidden = false;
+  pill.hidden = true;
+  reportTimer = setTimeout(() => {
+    if (!report.hidden) { report.hidden = true; pill.hidden = Boolean(lastShot); }
+  }, 7000);
+}
+pill.addEventListener('click', revealReport);
 const resetCamera = byId('reset-camera');
 resetCamera.addEventListener('click', () => {
   range?.resetCamera();
@@ -76,6 +88,7 @@ byId('strike-reset').addEventListener('click', () => setStrike(0, 0));
 
 let holeIndex = 0, from = { x: 0, z: 0 }, strokes = 0, cards = [], pending, targetPower = 100;
 const inRound = () => modeSelect.value === 'round';
+const puttingPractice = () => modeSelect.value === 'putting';
 const currentHole = () => inRound() ? holes[holeIndex] : holes.find(hole => hole.map === map.value);
 const scoreLabel = n => n === 0 ? 'E' : n > 0 ? `+${n}` : String(n);
 
@@ -99,7 +112,7 @@ function setupView() {
   byId('wind-direction').textContent = putting ? 'Off for putts' : speed ? compass[Math.round((direction + 360) / 45) % 8] : 'Calm';
   byId('strike').disabled = putting || Boolean(pending);
   byId('timing-mark').setAttribute('r', String(42 * targetPower / 100));
-  byId('hole-info').textContent = `${inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : 'Practice'} · ${formatDistance(distance, putting)} to pin`;
+  byId('hole-info').textContent = `${inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : puttingPractice() ? 'Putting practice' : 'Practice'} · ${formatDistance(distance, putting)} to pin`;
   const running = cards.reduce((sum, score, index) => sum + score - holes[index].par, 0);
   byId('round-score').textContent = inRound() ? `${scoreLabel(running)} · ${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}` : '';
   byId('aim-value').textContent = `${Math.abs(aim.value)}°${Number(aim.value) ? (aim.value < 0 ? ' L' : ' R') : ''}`;
@@ -111,7 +124,8 @@ function setupView() {
 }
 
 function formatDistance(yards, feet = false) {
-  return feet ? `${(yards * 3).toFixed(1)} ft` : `${Math.round(yards)} yd`;
+  const meters = yards * 0.9144;
+  return feet ? `${(yards * 3).toFixed(1)} ft · ${meters.toFixed(1)} m` : `${Math.round(yards)} yd · ${meters.toFixed(0)} m`;
 }
 
 function configureRange() {
@@ -124,7 +138,7 @@ function configureRange() {
 function resetHole() {
   const hole = currentHole();
   map.value = hole.map;
-  if (inRound()) lie.value = 'fairway';
+  lie.value = puttingPractice() ? 'green' : inRound() ? 'fairway' : lie.value;
   from = lie.value === 'green' ? { x: 0, z: -hole.length + 8 } : { x: 0, z: 0 };
   strokes = 0;
   setStrike(0, 0);
@@ -139,8 +153,8 @@ function resetHole() {
 }
 
 function setPlayControls(waiting) {
-  map.disabled = inRound() || waiting;
-  lie.disabled = inRound() || waiting;
+  map.disabled = inRound() || puttingPractice() || waiting;
+  lie.disabled = inRound() || puttingPractice() || waiting;
   for (const field of [club, type, wind, aim]) field.disabled = waiting;
   byId('strike').disabled = waiting || club.value === 'putter';
   advance.hidden = !waiting;
@@ -203,7 +217,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=1.7').then(({ createRange }) => {
+import('./course.mjs?v=1.8').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
@@ -258,7 +272,9 @@ function begin(input) {
   tracePoints = [[0, 0]];
   cancelAnimationFrame(replayFrame);
   cancelAnimationFrame(meterFrame);
+  clearTimeout(reportTimer);
   report.hidden = true;
+  pill.hidden = !lastShot;
   meter(0);
   setPhase('PULL BACK');
   meterFrame = requestAnimationFrame(animateMeter);
@@ -269,7 +285,7 @@ function finish() {
   if (swing) {
     setPhase('TRY AGAIN');
     if (lastShot) {
-      report.hidden = false;
+      revealReport();
       replayPath(false);
     }
   }
@@ -347,7 +363,7 @@ function sample({ x, y }, time) {
     if (roundComplete) outcome.textContent = `Round complete · ${cards.join(' / ')} strokes`;
     setPlayControls(true);
   }
-  report.hidden = false;
+  revealReport();
   replayPath();
   setPhase('SHOT COMPLETE');
   cancelAnimationFrame(meterFrame);
@@ -461,6 +477,7 @@ function useControllerButtons() {
   if (swing || pointer !== undefined || drag || document.hidden) return;
   if (pending) {
     if (actions.advance) advance.click();
+    if (actions.shape) { shapePanel.open = !shapePanel.open; shapePanel.querySelector('summary').focus(); }
     return;
   }
   const change = (select, direction) => {
@@ -521,3 +538,19 @@ document.addEventListener('visibilitychange', () => {
 });
 
 resetHole();
+
+// Drag on the course to steer the ground aim cursor.
+let aimDrag;
+document.querySelector('.range').addEventListener('pointerdown', event => {
+  if (event.button !== 0 || event.target.closest('#pad,button,select,details,.report,.controls')) return;
+  aimDrag = { id: event.pointerId, x: event.clientX, aim: Number(aim.value) };
+});
+document.querySelector('.range').addEventListener('pointermove', event => {
+  if (event.pointerId !== aimDrag?.id) return;
+  const width = document.querySelector('.range').clientWidth;
+  aim.value = String(Math.max(-35, Math.min(35, aimDrag.aim + (event.clientX - aimDrag.x) / width * 70)));
+  aim.dispatchEvent(new Event('input'));
+});
+document.querySelector('.range').addEventListener('pointerup', event => {
+  if (event.pointerId === aimDrag?.id) aimDrag = undefined;
+});

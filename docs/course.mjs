@@ -40,6 +40,21 @@ export function createRange(host) {
   let terrain, view;
   const cup = turf(disc, 0x152620, 0, 0.134, -145);
   cup.scale.set(0.30, 0.30, 1);
+  const aimMarker = new THREE.Group();
+  const aimRing = mesh(new THREE.RingGeometry(1.4, 1.8, 32), 0xffe076, 0, 0.17, 0, true, aimMarker);
+  aimRing.rotation.x = -Math.PI / 2;
+  const aimSpike = mesh(new THREE.ConeGeometry(0.28, 1.5, 10), 0xffe076, 0, 0.75, 0, true, aimMarker);
+  scene.add(aimMarker);
+  const slopeGrid = new THREE.Group();
+  const arrowGeometry = new THREE.ConeGeometry(0.22, 1, 6);
+  const arrowMaterial = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
+    arrow.position.set(i * 3.4, 0.18, j * 3.4);
+    slopeGrid.add(arrow);
+  }
+  slopeGrid.visible = false;
+  scene.add(slopeGrid);
 
   function buildTerrain(key, config) {
     const group = new THREE.Group();
@@ -181,6 +196,22 @@ export function createRange(host) {
     tee.position.set(from.x, 0.14, from.z);
     tee.visible = !putting && from.x === 0 && from.z === 0;
     ball.scale.setScalar(putting ? 0.27 : 1);
+    const bearing = Math.atan2(-from.x, hole.length + from.z) + aim * Math.PI / 180;
+    aimMarker.visible = !putting;
+    aimMarker.position.set(from.x + Math.sin(bearing) * 38, 0, from.z - Math.cos(bearing) * 38);
+    aimMarker.rotation.y = -bearing;
+    slopeGrid.visible = putting && Boolean(hole.slope);
+    if (slopeGrid.visible) {
+      slopeGrid.position.set(0, 0.14, -hole.length);
+      const downhill = new THREE.Vector2(-hole.slope.x, -hole.slope.z);
+      const yaw = Math.atan2(downhill.x, downhill.y);
+      const magnitude = downhill.length();
+      for (const arrow of slopeGrid.children) {
+        arrow.rotation.set(Math.PI / 2, 0, 0);
+        arrow.rotateY(yaw);
+        arrow.scale.setScalar(0.55 + magnitude * 34);
+      }
+    }
     positionCamera();
     scene.background.setHex(config.sky);
     scene.fog.color.setHex(config.sky);

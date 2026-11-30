@@ -53,6 +53,6 @@ test('surface affects carry and roll; a clean swing stays on the target line', (
 
 test('D-pad and advance act once per press with standard controller mapping', () => {
   const buttons = Array.from({ length: 16 }, (_, index) => ({ pressed: [0, 12, 15].includes(index) }));
-  assert.deepEqual(controllerActions(buttons, []), { club: -1, shot: 1, advance: true });
-  assert.deepEqual(controllerActions(buttons, buttons.map(button => button.pressed)), { club: 0, shot: 0, advance: false });
+  assert.deepEqual(controllerActions(buttons, []), { club: -1, shot: 1, advance: true, shape: 0 });
+  assert.deepEqual(controllerActions(buttons, buttons.map(button => button.pressed)), { club: 0, shot: 0, advance: false, shape: 0 });
 });

@@ -1,9 +1,9 @@
 import { simulateShot, surfaces, TARGET_RHYTHM } from './swing.mjs?v=1.4';
 
 export const holes = [
-  { map: 'pines', name: 'Pine Valley', par: 3, length: 145, width: 29, wind: [5, 0] },
-  { map: 'dunes', name: 'Coastal Dunes', par: 4, length: 332, width: 34, wind: [-9, 4] },
-  { map: 'desert', name: 'Desert Ridge', par: 5, length: 465, width: 23, wind: [7, -5] },
+  { map: 'pines', name: 'Pine Valley', par: 3, length: 145, width: 29, wind: [5, 0], slope: { x: 0.011, z: -0.018 } },
+  { map: 'dunes', name: 'Coastal Dunes', par: 4, length: 332, width: 34, wind: [-9, 4], slope: { x: -0.014, z: 0.009 } },
+  { map: 'desert', name: 'Desert Ridge', par: 5, length: 465, width: 23, wind: [7, -5], slope: { x: 0.008, z: 0.016 } },
 ];
 export const clubs = {
   driver: { name: 'Driver', yards: 245, loft: 0.55 },

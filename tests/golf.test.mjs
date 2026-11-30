@@ -39,3 +39,11 @@ test('strike point bends the shot and trades height for rollout; neutral is unch
   const putting = { ...tee, club: clubs.putter, type: shots.putt };
   assert.deepEqual(playStroke(clean, { ...putting, strike: { x: 0.8, y: 0.8 } }).finish, playStroke(clean, putting).finish);
 });
+
+test('green slope bends a putt and is ignored off the green', () => {
+  const setup = { ...tee, from: { x: 0, z: -tee.hole.length + 8 }, club: clubs.putter, type: shots.putt, lie: 'green' };
+  const putt = playStroke({ ...clean, transition: 30 }, setup);
+  assert.equal(putt.holed, false);
+  assert.ok(putt.finish.x < -0.02, `slope bend: ${putt.finish.x}`);
+  assert.equal(playStroke(clean, tee).finish.x, 0);
+});
