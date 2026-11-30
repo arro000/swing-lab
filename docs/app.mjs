@@ -43,7 +43,7 @@ function setStrike(x, y) {
   strike = clampStick(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
   const dot = byId('strike-dot');
   dot.style.left = `${50 + 42 * strike.x}%`;
-  dot.style.top = `${50 - 42 * strike.y}%`;
+  dot.style.top = `${50 + 42 * strike.y}%`;
   byId('strike-label').textContent = strikeLabel();
   strikeBall.setAttribute('aria-label', `Ball strike: ${strikeLabel()}`);
 }
