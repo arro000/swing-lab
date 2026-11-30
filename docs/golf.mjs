@@ -1,4 +1,6 @@
-import { surfaces, swingEfficiency, TARGET_RHYTHM } from './swing.mjs?v=1.9';
+import { lieAt, slopeAt, surfaceHeight } from './terrain.mjs?v=2.0';
+export { lieAt };
+import { surfaces, swingEfficiency, TARGET_RHYTHM } from './swing.mjs?v=2.0';
 
 export const holes = [
   { map: 'pines', name: 'Pine Valley', par: 3, length: 145, width: 29, wind: [5, 0], slope: { x: 0.011, z: -0.018 } },
@@ -19,16 +21,6 @@ export const shots = {
   putt: { name: 'Putt', distance: 1, height: 0, roll: 0 },
 };
 export const distanceToPin = (hole, { x, z }) => Math.hypot(x, z + hole.length);
-const inside = (x, z, rx, rz) => (x / rx) ** 2 + (z / rz) ** 2 <= 1;
-
-export function lieAt(hole, { x, z }) {
-  const y = z * 145 / hole.length;
-  if (inside(x, z + hole.length, 17, 14)) return 'green';
-  if (inside(x + hole.width * 0.72, y + 130, 7, 8) || inside(x - hole.width * 0.8, y + 151, 7, 10)) return 'sand';
-  if (inside(x, y + 92, hole.width, 116)) return 'fairway';
-  return 'rough';
-}
-
 export function maxYards(club, type, lie, toPin) {
   return club === clubs.putter ? Math.min(club.yards, Math.max(0.6, toPin * 1.65))
     : club.yards * type.distance * surfaces[lie].carry;
@@ -47,52 +39,94 @@ export function shotProfile({ hole, from, club, type, lie, aim, wind, strike = {
   const spin = putting ? 0 : strike.y;
   const apex = type.height * (1 + spin * 0.32);
   const air = putting ? 0 : apex * Math.sqrt(club.yards / 145);
-  const downhill = hole.slope && lie === 'green' ? { x: -hole.slope.x, z: -hole.slope.z } : { x: 0, z: 0 };
-  const carry = putting ? 0 : maxYards(club, type, lie) * (1 + tail * air * 0.012) * (1 - spin * 0.075);
+  const grade = putting ? slopeAt(hole, from.x, from.z) : { x: 0, z: 0 };
+  const downhill = Math.max(-0.045, Math.min(0.045, -grade.x * Math.sin(bearing) + grade.z * Math.cos(bearing)));
+  const carry = putting ? 0 : maxYards(club, type, lie) * Math.max(0.3, 1 + tail * air * 0.012) * (1 - spin * 0.075);
   const roll = putting
-    ? maxYards(club, type, lie, distanceToPin(hole, from)) * (1 + 8 * (downhill.x * Math.sin(bearing) - downhill.z * Math.cos(bearing)))
+    ? maxYards(club, type, lie, distanceToPin(hole, from)) * (1 + 4 * downhill)
     : carry * surfaces[lie].roll * type.roll * (1 - spin * 0.62);
-  return { putting, bearing, cross, apex, air, downhill, carry, roll };
+  return { putting, bearing, cross, apex, air, carry, roll };
 }
+
+export const ballLift = putting => putting ? 0.17 : 0.38;
 
 export function playStroke(metrics, setup) {
   const { hole, from, club, strike = { x: 0 } } = setup;
   const profile = shotProfile(setup);
-  const { putting, bearing, cross, apex, air, downhill } = profile;
+  const { putting, bearing, cross, apex, air } = profile;
   const power = Math.max(0, Math.min(putting ? 1 : 1.12, metrics.transition / 100));
   const quality = putting ? 1 - Math.min(0.1, Math.abs(metrics.rhythm - TARGET_RHYTHM) / 1800) : swingEfficiency(metrics);
-  const carry = profile.carry * power * quality;
-  const roll = profile.roll * power * quality;
-  const lateral = (metrics.contact * 0.012 - metrics.path * 0.004) * (carry + roll) * (putting ? 0.48 : 1);
-  const world = (forward, side, y) => ({
-    x: from.x + Math.sin(bearing) * forward + Math.cos(bearing) * side,
-    z: from.z - Math.cos(bearing) * forward + Math.sin(bearing) * side,
-    y,
-  });
-  const height = putting ? 0.17 : 0.38;
-  const drift = cross * air * carry * 0.009;
-  const curve = putting ? 0 : strike.x * carry * 0.10;
-  const at = t => world(carry * t, (putting ? 0 : lateral * (0.55 * t + 0.45 * t * t)) + (drift + curve) * t * t,
-    height + club.loft * apex * carry * t * (1 - t));
-  const slopeBend = putting ? (downhill.x * Math.cos(bearing) + downhill.z * Math.sin(bearing)) * roll * 2.2 : 0;
-  const ground = t => world(carry + roll * t, lateral * (putting ? t : 1) + drift + curve + slopeBend * t * t, height);
-  const end = ground(1);
-  // Test the actual curved roll in short segments rather than its start/end chord.
-  let closest = 0;
-  let gap = Infinity;
-  let previous = ground(0);
-  const segments = putting ? 24 : 1;
-  for (let i = 1; i <= segments; i++) {
-    const next = ground(i / segments);
-    const dx = next.x - previous.x, dz = next.z - previous.z;
-    const fraction = Math.max(0, Math.min(1, (-previous.x * dx - (previous.z + hole.length) * dz) / (dx * dx + dz * dz || 1)));
-    const t = (i - 1 + fraction) / segments;
-    const distance = distanceToPin(hole, ground(t));
-    if (distance < gap) { closest = t; gap = distance; }
-    previous = next;
+  const plannedCarry = profile.carry * power * quality;
+  const plannedRoll = (putting ? maxYards(club, setup.type, setup.lie, distanceToPin(hole, from)) : profile.roll) * power * quality;
+  const lateral = (metrics.contact * 0.012 - metrics.path * 0.004) * (plannedCarry + plannedRoll) * (putting ? 0.48 : 1);
+  const drift = cross * air * plannedCarry * 0.009;
+  const curve = putting ? 0 : strike.x * plannedCarry * 0.10;
+  const sin = Math.sin(bearing), cos = Math.cos(bearing);
+  const lift = ballLift(putting);
+  const onSurface = (x, z) => ({ x, z, y: surfaceHeight(hole, x, z) + lift });
+  const flatFlight = t => {
+    const side = lateral * (0.55 * t + 0.45 * t * t) + (drift + curve) * t * t;
+    return { x: from.x + sin * plannedCarry * t + cos * side, z: from.z - cos * plannedCarry * t + sin * side };
+  };
+  const start = onSurface(from.x, from.z);
+  const target = flatFlight(1);
+  const targetY = surfaceHeight(hole, target.x, target.z) + lift;
+  const flight = t => ({ ...flatFlight(t), y: start.y + (targetY - start.y) * t + club.loft * apex * plannedCarry * t * (1 - t) });
+  let airEnd = putting ? 0 : 1;
+  // Find first contact, not just the nominal carry point on the other side of a hill.
+  const steps = Math.max(1, Math.ceil(plannedCarry / 1.25));
+  for (let i = 1; i < steps; i++) {
+    const hits = t => { const p = flight(t); return p.y <= surfaceHeight(hole, p.x, p.z) + lift; };
+    if (!hits(i / steps)) continue;
+    let lo = (i - 1) / steps, hi = i / steps;
+    for (let j = 0; j < 10; j++) {
+      const mid = (lo + hi) / 2;
+      if (hits(mid)) hi = mid;
+      else lo = mid;
+    }
+    airEnd = hi;
+    break;
   }
-  const capture = gap <= (putting ? 0.30 : 0.17) && roll * (1 - closest) <= (putting ? 1.6 : 0.65);
-  const finish = capture ? { x: 0, z: -hole.length } : end;
-  return { at, ground: t => ground(t * (capture ? closest : 1)), finish, holed: capture,
-    carry, total: carry + roll * (capture ? closest : 1), lateral: lateral + drift + curve + slopeBend, putting };
+  const carry = plannedCarry * airEnd;
+  const touchdown = putting ? from : flatFlight(airEnd);
+  const impact = onSurface(touchdown.x, touchdown.z);
+  const path = [impact];
+  let finish = impact, rolled = 0, holed = false, water = lieAt(hole, impact) === 'water';
+  const resistance = putting ? 3.3 : 7;
+  const speed = Math.sqrt(2 * resistance * plannedRoll) * (airEnd === 1 || putting ? 1 : 0.52);
+  const side = putting && plannedRoll > 0 ? lateral / plannedRoll : 0;
+  const length = Math.hypot(1, side);
+  let vx = (sin + cos * side) * speed / length, vz = (-cos + sin * side) * speed / length;
+  for (let i = 0; i < 240 && !water; i++) {
+    const velocity = Math.hypot(vx, vz);
+    if (velocity < 0.02) break;
+    const lie = lieAt(hole, finish);
+    const friction = resistance * (lie === 'rough' ? 1.42 : lie === 'sand' ? 2.65 : !putting && lie === 'green' ? 0.79 : 1);
+    const grade = slopeAt(hole, finish.x, finish.z);
+    const component = v => Math.max(-0.62, Math.min(0.62, -10.72 * v / friction));
+    const ax = friction * (component(grade.x) - vx / velocity);
+    const az = friction * (component(grade.z) - vz / velocity);
+    const dt = Math.min(1 / 30, velocity ** 2 / -(ax * vx + az * vz));
+    const dx = (vx + ax * dt / 2) * dt, dz = (vz + az * dt / 2) * dt;
+    const nearest = Math.max(0, Math.min(1, (-finish.x * dx - (finish.z + hole.length) * dz) / (dx * dx + dz * dz || 1)));
+    const gap = Math.hypot(finish.x + dx * nearest, finish.z + dz * nearest + hole.length);
+    holed = gap < 0.30 && velocity < (putting ? 3.35 : 2.9);
+    const next = holed ? onSurface(0, -hole.length) : onSurface(finish.x + dx, finish.z + dz);
+    rolled += Math.hypot(next.x - finish.x, next.z - finish.z);
+    path.push(next);
+    finish = next;
+    water = lieAt(hole, finish) === 'water';
+    if (holed || dt < 1 / 30) break;
+    vx += ax * dt;
+    vz += az * dt;
+  }
+  const ground = t => {
+    const step = t * (path.length - 1);
+    const p = path[Math.floor(step)], q = path[Math.ceil(step)];
+    if (p === q) return p;
+    const f = step % 1;
+    return onSurface(p.x + (q.x - p.x) * f, p.z + (q.z - p.z) * f);
+  };
+  return { at: t => t === 0 ? start : t === 1 || putting ? impact : flight(t * airEnd), ground, finish,
+    holed, water, carry, total: carry + rolled, lateral: (finish.x - from.x) * cos + (finish.z - from.z) * sin, putting };
 }

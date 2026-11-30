@@ -1,7 +1,7 @@
-import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=1.9';
-import { clubs, distanceToPin, holes, lieAt, playStroke, shotProfile, shots, windAt } from './golf.mjs?v=1.9';
-import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=1.9';
-import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.9';
+import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.0';
+import { clubs, distanceToPin, holes, lieAt, playStroke, shotProfile, shots, windAt } from './golf.mjs?v=2.0';
+import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.0';
+import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.0';
 
 const byId = id => document.getElementById(id);
 const [field, pad, stick, thumb, grip, lock, phase, trace, map, lie, report, charge, replay] =
@@ -174,7 +174,7 @@ function configureRange() {
   shotLive.hidden = true;
   fullPath.hidden = true;
   const hole = currentHole();
-  range?.configure(hole, surfaces[lie.value], from, club.value === 'putter');
+  range?.configure(hole, from, club.value === 'putter');
   setupView();
 }
 
@@ -253,7 +253,7 @@ advance.addEventListener('click', () => {
     }
     resetHole();
   } else {
-    from = pending.finish;
+    if (!pending.water) from = pending.finish;
     pending = undefined;
     lie.value = lieAt(currentHole(), from);
     if (lie.value === 'green') {
@@ -271,7 +271,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=1.9').then(({ createRange }) => {
+import('./course.mjs?v=2.0').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
@@ -404,7 +404,7 @@ function sample({ x, y }, time) {
   byId('offline').textContent = miss > (shot.putting ? 0.08 : 0.5) ? `${formatDistance(miss, shot.putting)} ${side}` : '—';
   const outcome = byId('outcome');
   const remaining = distanceToPin(hole, shot.finish);
-  outcome.textContent = shot.holed ? 'Holed!' : `${formatDistance(remaining, shot.putting || remaining < 13)} left`;
+  outcome.textContent = shot.holed ? 'Holed!' : shot.water ? 'Water hazard' : `${formatDistance(remaining, shot.putting || remaining < 13)} left`;
   outcome.classList.toggle('off-target', !shot.holed && miss > 3);
   byId('shot-context').textContent = `${clubs[club.value].name} · ${surfaces[lie.value].name}${!shot.putting && strikeLabel() !== 'Center' ? ` · ${strikeLabel()}` : ''}`;
   resetCamera.hidden = true;
@@ -417,11 +417,11 @@ function sample({ x, y }, time) {
   if (range) range.play(shot, () => { resetCamera.hidden = false; }, updateDistance);
   else updateDistance(shot.finish);
   if (inRound()) {
-    strokes++;
+    strokes += shot.water ? 2 : 1;
     pending = shot;
     if (shot.holed) cards.push(strokes);
     const roundComplete = shot.holed && holeIndex === holes.length - 1;
-    advance.textContent = roundComplete ? 'Play another round' : shot.holed ? 'Next hole' : 'Play from here';
+    advance.textContent = roundComplete ? 'Play another round' : shot.holed ? 'Next hole' : shot.water ? 'Replay from previous lie' : 'Play from here';
     setupView();
     if (roundComplete) outcome.textContent = `Round complete · ${cards.join(' / ')} strokes`;
     setPlayControls(true);
