@@ -52,7 +52,7 @@ dd{margin:0;color:var(--cyan);font-weight:850;font-size:.86rem;font-variant-nume
 #outcome.off-target,.off-target{color:#ffd491}
 .analysis{display:grid;grid-template-columns:minmax(0,1fr) minmax(5.5rem,35%);align-items:center;gap:5px;border-top:1px solid var(--line);padding:5px}
 .stats{grid-template-columns:1fr;gap:3px;border-top:0}
-.stats div{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline;border-left:2px solid #768d9c}
+.stats div{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline;border-left:2px solid var(--metric-accent,#768d9c)}
 .stats small{justify-self:end;text-align:right}
 .stats dt{grid-column:1/-1}
 .replay{background:none;border:0;color:var(--text);font-size:.67rem;min-width:0;padding:2px 4px}
@@ -79,9 +79,15 @@ dd{margin:0;color:var(--cyan);font-weight:850;font-size:.86rem;font-variant-nume
 .releasing #charge{stroke:#ffdc89}
 @media(min-width:720px){.range{padding:1.25rem}.dock{padding-inline:1.25rem}}
 @media(prefers-reduced-motion:reduce){#charge{transition:none}}
-.stats dt{text-transform:uppercase;letter-spacing:.045em}
-.stats dd{text-transform:uppercase;font-style:italic;font-size:.94rem}
-.stats div{background:linear-gradient(95deg,#404a54,#262c34)}
+.stats dt{display:flex;align-items:center;justify-content:space-between;text-transform:uppercase;letter-spacing:.045em}
+.stats dd{text-transform:uppercase;font-style:italic;font-size:.94rem;color:var(--metric-ink,var(--text))}
+.stats div{background:linear-gradient(95deg,var(--metric-bg,#404a54),var(--metric-end,#262c34))}
+.stats [data-quality=good]{--metric-bg:#214739;--metric-end:#192e28;--metric-ink:#a4f4c3;--metric-accent:#65d697}
+.stats [data-quality=warning]{--metric-bg:#584114;--metric-end:#372b19;--metric-ink:#ffe098;--metric-accent:#f5b947}
+.stats [data-quality=bad]{--metric-bg:#652e39;--metric-end:#40232a;--metric-ink:#ffc0c5;--metric-accent:#ff8290}
+.stats [data-quality=perfect]{--metric-ink:var(--cyan)}
+.stats .metric-star{display:none;width:14px;height:14px;color:#ffda80;fill:currentColor;flex:none}
+.stats [data-quality=perfect] .metric-star{display:block}
 #device{color:var(--muted);max-width:14rem;margin-top:.5rem;font-size:.7rem}
 #timing-mark{fill:none;stroke:#ffe076;stroke-width:2.4;stroke-dasharray:2 3}
 .power-guide{fill:none;stroke:var(--line);stroke-width:1}

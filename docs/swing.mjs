@@ -61,15 +61,21 @@ export function trackSwing() {
   };
 }
 
-export function gradeSwing({ path, contact, rhythm, transition }, target = 100) {
-  function grade(error, tolerance, low, high) {
-    if (Math.abs(error) <= tolerance) return 'Perfect';
-    return error < 0 ? low : high;
+export function gradeSwing({ path, contact, rhythm, transition }, target = 100, lie = 'fairway') {
+  function grade(error, [perfect, good, neutral, warning], low, high) {
+    const miss = Math.abs(error);
+    if (miss <= perfect) return { label: 'Perfect', quality: 'perfect' };
+    let quality = 'bad';
+    if (miss <= good) quality = 'good';
+    else if (miss <= neutral) quality = 'neutral';
+    else if (miss <= warning) quality = 'warning';
+    return { label: error < 0 ? low : high, quality };
   }
+  const angles = [3, 5, 7, surfaces[lie].window];
   return {
-    contact: grade(contact, 3, 'Left', 'Right'), path: grade(path, 3, 'Left', 'Right'),
-    transition: grade(transition - target, 4, 'Early', 'Late'),
-    rhythm: grade(rhythm - TARGET_RHYTHM, 35, 'Fast', 'Slow'),
+    contact: grade(contact, angles, 'Left', 'Right'), path: grade(path, angles, 'Left', 'Right'),
+    transition: grade(transition - target, [4, 7, 10, 16], 'Early', 'Late'),
+    rhythm: grade(rhythm - TARGET_RHYTHM, [35, 50, 75, 115], 'Fast', 'Slow'),
   };
 }
 

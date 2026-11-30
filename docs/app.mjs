@@ -1,8 +1,8 @@
-import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.3';
-import { clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shots, windAt } from './golf.mjs?v=2.3';
-import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.3';
-import { clampStick, contactDepth, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.3';
-import { layoutFor } from './terrain.mjs?v=2.3';
+import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.4';
+import { clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shots, windAt } from './golf.mjs?v=2.4';
+import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.4';
+import { clampStick, contactDepth, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.4';
+import { layoutFor } from './terrain.mjs?v=2.4';
 
 const byId = id => document.getElementById(id);
 function setIconAction(button, icon, label) {
@@ -356,7 +356,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=2.3').then(({ createRange }) => {
+import('./course.mjs?v=2.4').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
@@ -463,11 +463,12 @@ function sample({ x, y }, time) {
   if (tracePoints.at(-1).some((value, i) => value !== next[i])) tracePoints.push(next);
   if (!result) return;
   const degrees = n => `${Math.abs(n)}°${n ? (n < 0 ? ' L' : ' R') : ''}`;
-  const grades = gradeSwing(result, targetPower);
+  const grades = gradeSwing(result, targetPower, lie.value);
   const metric = (id, details) => {
     const element = byId(id);
-    element.textContent = grades[id];
-    element.classList.toggle('off-target', grades[id] !== 'Perfect');
+    const { label, quality } = grades[id];
+    element.textContent = label;
+    element.parentElement.dataset.quality = quality;
     byId(`${id}-detail`).textContent = details;
   };
   metric('path', degrees(result.path));

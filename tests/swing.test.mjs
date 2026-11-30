@@ -13,7 +13,7 @@ test('a stationary backswing charges to 100%; the release locks power and measur
   assert.equal(swing.meter(1000).power, 100);
   const result = swing.sample({ x: 0, y: -0.84 }, 1060);
   assert.deepEqual(result, { path: 0, contact: 0, rhythm: 240, transition: 100, impact: { x: 0, y: -0.84 } });
-  assert.ok(Object.values(gradeSwing(result)).every(grade => grade === 'Perfect'));
+  assert.ok(Object.values(gradeSwing(result)).every(grade => grade.label === 'Perfect' && grade.quality === 'perfect'));
   assert.equal(swing.sample({ x: 0, y: -1 }, 1200), undefined);
 });
 
@@ -26,9 +26,11 @@ test('ignores forward-only motion and shallow backswing', () => {
 
 test('distinguishes early and late transition from fast and slow rhythm', () => {
   assert.deepEqual(gradeSwing({ path: -4, contact: 8, transition: 80, rhythm: 180 }),
-    { path: 'Left', contact: 'Right', transition: 'Early', rhythm: 'Fast' });
+    { path: { label: 'Left', quality: 'good' }, contact: { label: 'Right', quality: 'warning' },
+      transition: { label: 'Early', quality: 'bad' }, rhythm: { label: 'Fast', quality: 'neutral' } });
   assert.deepEqual(gradeSwing({ path: 0, contact: 0, transition: 111, rhythm: 300 }),
-    { path: 'Perfect', contact: 'Perfect', transition: 'Late', rhythm: 'Slow' });
+    { path: { label: 'Perfect', quality: 'perfect' }, contact: { label: 'Perfect', quality: 'perfect' },
+      transition: { label: 'Late', quality: 'warning' }, rhythm: { label: 'Slow', quality: 'neutral' } });
 });
 
 test('reads the right stick only, ignoring drift and preserving maximum travel', () => {
@@ -73,4 +75,15 @@ test('the wider fairway arc accepts 15 degrees but a bunker still penalizes it',
   const swing = { contact: 15, path: 0 };
   assert.equal(swingMiss(swing, 'fairway', () => .5).mishit, false);
   assert.equal(swingMiss(swing, 'sand', () => .5).mishit, true);
+});
+
+
+test('result colors use error magnitude, current lie, and selected target power', () => {
+  const swing = { path: 7, contact: -11, transition: 72, rhythm: 290 };
+  const fairway = gradeSwing(swing, 68, 'fairway');
+  assert.equal(fairway.path.quality, 'neutral');
+  assert.equal(fairway.contact.quality, 'warning');
+  assert.equal(fairway.transition.quality, 'perfect');
+  assert.equal(fairway.rhythm.quality, 'good');
+  assert.equal(gradeSwing(swing, 68, 'sand').contact.quality, 'bad');
 });
