@@ -11,8 +11,8 @@ export function createRange(host) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xaad1e8);
-  scene.fog = new THREE.Fog(0xc5ddeb, 150, 405);
-  const camera = new THREE.PerspectiveCamera(47, 1, 0.2, 650);
+  scene.fog = new THREE.Fog(0xc5ddeb, 230, 735);
+  const camera = new THREE.PerspectiveCamera(47, 1, 0.12, 950);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   scene.add(new THREE.HemisphereLight(0xfff9ed, 0x6d8262, 2.3));
   const sun = new THREE.DirectionalLight(0xffe5bd, 2);
@@ -34,10 +34,12 @@ export function createRange(host) {
   const disc = new THREE.CircleGeometry(1, 48);
   const tee = turf(disc, 0xa6c776, 0, 0.085, 0);
   tee.scale.set(6, 5, 1);
-  mesh(new THREE.CylinderGeometry(0.13, 0.13, 6.4, 8), 0xf8fbff, 0, 3.2, -145, true);
-  mesh(new THREE.PlaneGeometry(3.6, 2), 0xe85443, 1.8, 5.35, -145, true);
+  const pole = mesh(new THREE.CylinderGeometry(0.13, 0.13, 6.4, 8), 0xf8fbff, 0, 3.2, -145, true);
+  const flag = mesh(new THREE.PlaneGeometry(3.6, 2), 0xe85443, 1.8, 5.35, -145, true);
   const terrainCache = new Map();
-  let terrain;
+  let terrain, view;
+  const cup = turf(disc, 0x152620, 0, 0.134, -145);
+  cup.scale.set(0.30, 0.30, 1);
 
   function buildTerrain(key, config) {
     const group = new THREE.Group();
@@ -50,7 +52,8 @@ export function createRange(host) {
       const width = 2 * config.width * Math.sqrt(1 - ((z + 90) / 116) ** 2);
       if (width > 0) patch(stripe, config.stripe[i % 2], 0, 0.06, z).scale.x = width;
     }
-    patch(disc, 0xadd179, 0, 0.095, -145).scale.set(17, 14, 1);
+    const green = patch(disc, 0xadd179, 0, 0.128, -145);
+    group.userData.green = green;
     patch(disc, config.sand, -config.width * 0.72, 0.11, -130).scale.set(7, 8, 1);
     patch(disc, config.sand, config.width * 0.8, 0.11, -151).scale.set(7, 10, 1);
     if (key === 'dunes') patch(disc, 0x39879b, 105, 0.07, -116).scale.set(70, 96, 1);
@@ -90,11 +93,20 @@ export function createRange(host) {
   let frame;
 
   function render() { renderer.render(scene, camera); }
+  function positionCamera() {
+    if (!view) return;
+    const { hole, from, putting, aim } = view;
+    const bearing = Math.atan2(-from.x, hole.length + from.z) + aim * Math.PI / 180;
+    const dx = Math.sin(bearing), dz = -Math.cos(bearing);
+    const behind = putting ? 6 : 38;
+    const look = putting ? Math.min(10, Math.max(2, Math.hypot(from.x, from.z + hole.length))) : 89;
+    camera.position.set(from.x - dx * behind, putting ? 4.4 : 22, from.z - dz * behind);
+    camera.lookAt(from.x + dx * look, putting ? 0 : 9, from.z + dz * look);
+  }
   function resize() {
     const { clientWidth: width, clientHeight: height } = host;
     camera.aspect = width / height;
-    camera.position.set(0, 22, 43);
-    camera.lookAt(0, camera.aspect < 0.95 ? 10 : 13, -125);
+    positionCamera();
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     render();
@@ -105,40 +117,55 @@ export function createRange(host) {
   function play(shot) {
     cancelAnimationFrame(frame);
     for (let i = 0; i <= 64; i++) {
-      const { x, y, z } = shot.at(i / 64);
+      const { x, y, z } = shot.putting ? shot.ground(i / 64) : shot.at(i / 64);
       points.set([x, y, z], i * 3);
     }
     trail.attributes.position.needsUpdate = true;
-    landing.position.set(shot.lateral, 0.16, -shot.carry);
+    const impact = shot.ground(0);
+    landing.position.set(impact.x, 0.16, impact.z);
     landing.visible = false;
     const start = performance.now();
     function animate(now) {
-      const elapsed = reducedMotion.matches ? 1950 : Math.min(1950, now - start);
+      const duration = shot.putting ? 1000 : 1950;
+      const elapsed = reducedMotion.matches ? duration : Math.min(duration, now - start);
       const t = Math.min(1, elapsed / 1500);
       const roll = Math.min(1, Math.max(0, (elapsed - 1500) / 450));
-      const { x, y, z } = shot.at(t);
-      ball.position.set(x, y, z - shot.roll * (1 - (1 - roll) ** 2));
-      trail.setDrawRange(0, Math.floor(t * 64) + 1);
-      landing.visible = t === 1;
+      const progress = shot.putting ? 1 - (1 - elapsed / duration) ** 2 : t;
+      const point = shot.putting ? shot.ground(progress) : roll > 0 ? shot.ground(1 - (1 - roll) ** 2) : shot.at(t);
+      ball.position.set(point.x, elapsed === duration && shot.holed ? -0.10 : point.y, point.z);
+      trail.setDrawRange(0, Math.floor(progress * 64) + 1);
+      landing.visible = !shot.putting && t === 1;
       render();
-      if (elapsed < 1950) frame = requestAnimationFrame(animate);
+      if (elapsed < duration) frame = requestAnimationFrame(animate);
     }
     frame = requestAnimationFrame(animate);
   };
 
-  function configure(key, surface) {
+  function configure(hole, surface, from, putting, aim) {
+    const key = hole.map;
+    view = { hole, from, putting, aim };
     if (terrain) terrain.visible = false;
     const config = maps[key];
     if (!terrainCache.has(key)) terrainCache.set(key, buildTerrain(key, config));
     terrain = terrainCache.get(key);
     terrain.visible = true;
+    terrain.scale.z = hole.length / 145;
+    terrain.userData.green.scale.set(17, 14 / terrain.scale.z, 1);
+    cup.position.z = pole.position.z = flag.position.z = -hole.length;
+    pole.scale.y = flag.scale.y = putting ? 0.42 : 1;
+    pole.position.y = putting ? 1.35 : 3.2;
+    flag.position.y = putting ? 2.25 : 5.35;
+    tee.position.set(from.x, 0.14, from.z);
+    tee.visible = !putting && from.x === 0 && from.z === 0;
+    ball.scale.setScalar(putting ? 0.27 : 1);
+    positionCamera();
     scene.background.setHex(config.sky);
     scene.fog.color.setHex(config.sky);
     tee.material.color.setHex(surface.color);
     cancelAnimationFrame(frame);
     trail.setDrawRange(0, 0);
     landing.visible = false;
-    ball.position.set(0, 0.38, 0);
+    ball.position.set(from.x, putting ? 0.17 : 0.38, from.z);
     render();
   }
   return { configure, play };

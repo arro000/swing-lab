@@ -15,7 +15,7 @@ Practice the shape and timing of a straight analog swing without loading a round
 
 - **Analog-style stick** with circular travel, a vertical target line, and an animated replay after each shot.
 - **Thumb-height controls** with a compact stick you can drag anywhere on the screen and lock in place.
-- **Three.js practice range** with three courses, three starting lies, a ball tracer, and a landing marker. Fairway, heavy rough, and bunker change carry and rollout.
+- **Three.js practice range** with three original holes, club and shot selection, adjustable wind, and an animated ball tracer. Fairway, rough, sand, and green affect carry and rollout.
 - **Four post-swing metrics** inspired by EvoSwing: swing path, transition, rhythm, and contact.
 - **Touch, mouse, keyboard, and standard-mapped USB/Bluetooth controllers** in a layout that adapts to the screen.
 
@@ -33,6 +33,14 @@ Path and contact show angle error; transition shows power at reversal; rhythm sh
 
 Pair or plug in a controller, press a button while the page is open, then use the **right stick**. On supported browsers, touch vibrates the phone and controller input rumbles the controller at 100% and at impact. Use **Test vibration** to check the active device. Mobile Safari may recognize a controller without exposing vibration.
 
+## Play A Round
+
+Choose **3-hole round** to play a par 3, 4, and 5 in order. Pick a club and shot shape, adjust **Aim** to compensate for wind, and sweep through when the ring reaches the shot’s marked target. After each stroke, select **Play from here** to move to the ball’s new lie. Hole the ball to unlock the next tee. The score shows completed holes relative to par, plus strokes on the current hole.
+
+Choose **Practice** to repeat a setup without moving the ball. Select **Green** to practice an eight-yard putt. The putter scales its maximum distance for short putts, rolls along the ground, and ignores wind. On full shots, crosswind adds drift and headwind or tailwind changes carry. Use **Calm** to isolate swing errors.
+
+Distances, wind, terrain, and cup capture are simplified training models. The three holes are fictional; this is local single-player stroke play, not online multiplayer.
+
 ## Run Locally
 
 From the repository root, serve the static site with Python 3 and open <http://localhost:8000>:
@@ -41,10 +49,10 @@ From the repository root, serve the static site with Python 3 and open <http://l
 python3 -m http.server 8000 --directory docs
 ```
 
-Run the scoring tests with Node.js 20 or newer:
+Run the swing and golf physics tests with Node.js 20 or newer:
 
 ```sh
-node --test tests/swing.test.mjs
+node --test
 ```
 
 ## Privacy

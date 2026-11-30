@@ -5,6 +5,7 @@ const contactDepth = 0.84;
 
 export const surfaces = {
   fairway: { name: 'Fairway', carry: 1, roll: 0.055, color: 0xa6c776 },
+  green: { name: 'Green', carry: 1, roll: 0.075, color: 0xadd179 },
   rough: { name: 'Heavy rough', carry: 0.78, roll: 0.025, color: 0x527540 },
   sand: { name: 'Bunker', carry: 0.56, roll: 0.015, color: 0xe8d5a7 },
 };
@@ -25,7 +26,7 @@ export function trackSwing() {
   return {
     sample(point, time) {
       if (done) return;
-      if (started === undefined && point.y >= 0.16) started = time;
+      if (started === undefined && point.y >= 0.40) started = time;
       if (released === undefined) {
         if (point.y > peak.y) peak = point;
         if (peak.y >= 0.40 && point.y < peak.y - 0.035) {
@@ -53,11 +54,11 @@ export function trackSwing() {
   };
 }
 
-export function gradeSwing({ path, contact, rhythm, transition }) {
+export function gradeSwing({ path, contact, rhythm, transition }, target = 100) {
   const angle = value => Math.abs(value) <= 3 ? 'Perfect' : value < 0 ? 'Left' : 'Right';
   return {
     contact: angle(contact), path: angle(path),
-    transition: Math.abs(transition - 100) <= 4 ? 'Perfect' : transition < 100 ? 'Early' : 'Late',
+    transition: Math.abs(transition - target) <= 4 ? 'Perfect' : transition < target ? 'Early' : 'Late',
     rhythm: Math.abs(rhythm - TARGET_RHYTHM) <= 35 ? 'Perfect' : rhythm < TARGET_RHYTHM ? 'Fast' : 'Slow',
   };
 }
