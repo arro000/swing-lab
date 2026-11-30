@@ -2,6 +2,7 @@ import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.0';
 import { clubs, distanceToPin, holes, lieAt, playStroke, shotProfile, shots, windAt } from './golf.mjs?v=2.0';
 import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.0';
 import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.0';
+import { layoutFor } from './terrain.mjs?v=2.0';
 
 const byId = id => document.getElementById(id);
 const [field, pad, stick, thumb, grip, lock, phase, trace, map, lie, report, charge, replay] =
@@ -158,7 +159,8 @@ function setupView() {
   byId('strike').disabled = putting || Boolean(pending);
   shapeButton.disabled = putting || Boolean(pending);
   if (shapeButton.disabled) toggleShape(false);
-  byId('hole-info').textContent = `${inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : puttingPractice() ? 'Putting practice' : 'Practice'} · ${(distance * 0.9144).toFixed(putting ? 1 : 0)} m to pin`;
+  const course = inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : hole.name;
+  byId('hole-info').textContent = `${course} · ${(distance * 0.9144).toFixed(putting ? 1 : 0)} m to pin`;
   const running = cards.reduce((sum, score, index) => sum + score - holes[index].par, 0);
   byId('round-score').textContent = inRound() ? `${scoreLabel(running)} · ${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}` : '';
   refreshAim();
@@ -182,7 +184,20 @@ function resetHole() {
   const hole = currentHole();
   map.value = hole.map;
   lie.value = puttingPractice() ? 'green' : inRound() ? 'fairway' : lie.value;
-  from = lie.value === 'green' ? { x: 0, z: -hole.length + 8 } : { x: 0, z: 0 };
+  from = { x: 0, z: 0 };
+  if (lie.value === 'green') from.z = -hole.length + 8;
+  if (lie.value === 'sand') {
+    const { x, z } = layoutFor(hole).bunkers[0];
+    from = { x, z };
+  }
+  if (lie.value === 'rough') {
+    for (let x = 4; x < 120; x += 4) {
+      const point = { x: -x, z: 0 };
+      if (lieAt(hole, point) !== 'rough') continue;
+      from = point;
+      break;
+    }
+  }
   strokes = 0;
   pending = undefined;
   aim.value = 0;
@@ -404,8 +419,10 @@ function sample({ x, y }, time) {
   byId('offline').textContent = miss > (shot.putting ? 0.08 : 0.5) ? `${formatDistance(miss, shot.putting)} ${side}` : '—';
   const outcome = byId('outcome');
   const remaining = distanceToPin(hole, shot.finish);
-  outcome.textContent = shot.holed ? 'Holed!' : shot.water ? 'Water hazard' : `${formatDistance(remaining, shot.putting || remaining < 13)} left`;
-  outcome.classList.toggle('off-target', !shot.holed && miss > 3);
+  if (shot.holed) outcome.textContent = 'Holed!';
+  else if (shot.water) outcome.textContent = inRound() ? 'Water hazard · +1 stroke' : 'Water hazard';
+  else outcome.textContent = `${formatDistance(remaining, shot.putting || remaining < 13)} left`;
+  outcome.classList.toggle('off-target', shot.water || (!shot.holed && miss > 3));
   byId('shot-context').textContent = `${clubs[club.value].name} · ${surfaces[lie.value].name}${!shot.putting && strikeLabel() !== 'Center' ? ` · ${strikeLabel()}` : ''}`;
   resetCamera.hidden = true;
   fullPath.hidden = !range;
@@ -421,7 +438,9 @@ function sample({ x, y }, time) {
     pending = shot;
     if (shot.holed) cards.push(strokes);
     const roundComplete = shot.holed && holeIndex === holes.length - 1;
-    advance.textContent = roundComplete ? 'Play another round' : shot.holed ? 'Next hole' : shot.water ? 'Replay from previous lie' : 'Play from here';
+    if (roundComplete) advance.textContent = 'Play another round';
+    else if (shot.holed) advance.textContent = 'Next hole';
+    else advance.textContent = shot.water ? 'Replay from previous lie' : 'Play from here';
     setupView();
     if (roundComplete) outcome.textContent = `Round complete · ${cards.join(' / ')} strokes`;
     setPlayControls(true);

@@ -87,6 +87,17 @@ test('each hole has usable ground, hazards, and a non-flat putting surface', () 
   }
 });
 
+test('the designed routes give a clean swing a safe target on all three holes', () => {
+  const [pines, dunes, desert] = holes;
+  const teeShot = (hole, club, aim, transition) => playStroke({ ...clean, transition }, { ...tee, hole, club, aim, wind: 1 });
+  assert.equal(lieAt(pines, teeShot(pines, clubs.iron, 0, 95).finish), 'green');
+  const linksDrive = teeShot(dunes, clubs.driver, 12, 100);
+  assert.equal(lieAt(dunes, linksDrive.finish), 'fairway');
+  const approach = playStroke({ ...clean, transition: 76 }, { ...tee, hole: dunes, from: linksDrive.finish, club: clubs.wedge, aim: 4, wind: 1 });
+  assert.equal(lieAt(dunes, approach.finish), 'green');
+  assert.equal(lieAt(desert, teeShot(desert, clubs.driver, 0, 100).finish), 'fairway');
+});
+
 test('a hill intercepts a punch shot and water stops rollout', () => {
   const low = { ...tee, type: shots.punch };
   const hill = { ...low.hole, layout: { ...flat, land: (_x, z) => 24 * Math.exp(-((z + 27) ** 2) / 80) } };

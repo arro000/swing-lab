@@ -15,7 +15,7 @@ Practice the shape and timing of a straight analog swing without loading a round
 
 - **Analog-style stick** with circular travel, a vertical target line, and an animated replay after each shot.
 - **Thumb-height controls** with a compact stick you can drag anywhere on the screen and lock in place.
-- **Three.js practice range** with three original holes, club and shot selection, adjustable wind, and an animated ball tracer. Fairway, rough, sand, and green affect carry and rollout.
+- **Three original 3D holes**: a wooded valley, a coastal links, and a desert ridge. The ball rolls over the same slopes, bunkers, and ditches you see on the course.
 - **Four post-swing metrics** inspired by EvoSwing: swing path, transition, rhythm, and contact.
 - **Touch, mouse, keyboard, and standard-mapped USB/Bluetooth controllers** in a layout that adapts to the screen.
 
@@ -35,9 +35,9 @@ Pair or plug in a controller, press a button while the page is open, then use th
 
 ## Play A Round
 
-Open **Controls** and choose **3-hole round** to play a par 3, 4, and 5 in order. Pick a club and shot shape, adjust **Aim** to compensate for wind, and sweep through when the ring reaches the shot’s marked target. After each stroke, select **Play from here** to move to the ball’s new lie. Hole the ball to unlock the next tee. Club and shot type are available above the bottom bar. On a controller, D-pad up/down cycles clubs and left/right cycles shot types; press Cross (PlayStation) or X (Xbox) to advance after a shot. Select **Reset camera** to return to the address view after the camera follows the ball. The score shows completed holes relative to par, plus strokes on the current hole. Shot results appear at the top, while the camera follows airborne shots from descent through rollout.
+Open **Controls** and choose **3-hole round** to play a par 3, 4, and 5 in order. Pick a club and shot shape, adjust **Aim** to compensate for wind, and sweep through when the ring reaches the shot’s marked target. After each stroke, select **Play from here** to move to the ball’s new lie. Hole the ball to unlock the next tee. Water stops the ball; in a round it adds one penalty stroke and sends you back to the previous lie. Club and shot type are available above the bottom bar. On a controller, D-pad up/down cycles clubs and left/right cycles shot types; press Cross (PlayStation) or X (Xbox) to advance after a shot. Select **Reset camera** to return to the address view after the camera follows the ball. The score shows completed holes relative to par, plus strokes on the current hole. Shot results appear at the top, while the camera follows airborne shots from descent through rollout.
 
-Choose **Practice** to repeat a setup, or **Putting practice** for repeat eight-yard putts on a sloped green. Moving dots on the green grid show the downhill direction and speed. The yellow aim marker works for putts as well as airborne shots. Drag the field (or use the left stick): left/right sets direction, up/down sets distance. Distance depends on the club, shot type, lie, wind and strike; the power ring follows your target. Open **Controls → Reset aim** to return to the suggested setup. Select **Green** to practice an eight-yard putt. The putter scales its maximum distance for short putts, rolls along the ground, and ignores wind. On full shots, crosswind adds drift and headwind or tailwind changes carry. Use **Calm** to isolate swing errors.
+Choose **Practice** to repeat a setup, or **Putting practice** for repeat eight-yard putts on a sloped green. Moving dots follow the local downhill grade across the green, so the grid shows where the putt can change direction along its line. The yellow aim marker works for putts as well as airborne shots. Drag the field (or use the left stick): left/right sets direction, up/down sets distance. Distance depends on the club, shot type, lie, wind and strike; the power ring follows your target. Open **Controls → Reset aim** to return to the suggested setup. Select **Green** to practice an eight-yard putt. The putter scales its maximum distance for short putts, rolls along the ground, and ignores wind. On full shots, crosswind adds drift and headwind or tailwind changes carry. Use **Calm** to isolate swing errors.
 
 Distances show imperial and metric units. During a shot, the HUD shows how far the ball is from the starting point and the pin. Use **Full path** in the last-shot panel for an overhead view of the entire shot, including rollout. The last-shot panel hides after seven seconds and collapses into the **Last shot** button. Shot shape opens above the quick club and shot controls, or with L1/LB; with that panel open, the left stick adjusts the strike point instead of aiming. Distances, wind, slope, terrain, and cup capture are simplified training models. The three holes are fictional; this is local single-player stroke play, not online multiplayer.
 
@@ -63,8 +63,9 @@ No accounts, analytics, or uploads. Stick position and swing results are held in
 
 ## Project Structure
 
-- `docs/` — static app and swing metrics; GitHub Pages serves this directory from `main`.
-- `tests/` — tests for input clamping, scoring, and shot simulation.
+- `docs/` — static app, rendering, and shot simulation; GitHub Pages serves this directory from `main`.
+- `docs/layouts/` — fairway routes, surface elevations, and hazards for each hole.
+- `tests/` — tests for input, swing metrics, terrain, and shot simulation.
 
 ## License
 

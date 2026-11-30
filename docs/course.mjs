@@ -113,7 +113,10 @@ export function createRange(host) {
     const tx = from.x + dx * look, tz = from.z + dz * look;
     const ground = heightAt(hole, from.x, from.z);
     camera.position.set(x, Math.max(ground, surfaceHeight(hole, x, z)) + (putting ? 4.4 : 19), z);
-    lookAt.set(tx, surfaceHeight(hole, tx, tz) + (putting ? 0.1 : 7.5), tz);
+    const targetY = surfaceHeight(hole, tx, tz) + (putting ? .1 : 7.5);
+    // Distant uphill aims should not pitch the camera so high that it loses the ball.
+    const addressLimit = camera.position.y - (look + behind) * .16;
+    lookAt.set(tx, putting ? targetY : Math.min(targetY, addressLimit), tz);
     camera.lookAt(lookAt);
   }
   function resize() {
@@ -137,8 +140,8 @@ export function createRange(host) {
     flightBounds = new THREE.Box3();
     const vector = new THREE.Vector3();
     for (let i = 0; i <= steps; i++) {
-      const point = shot.putting ? shot.ground(i / rollSteps) : i <= flightSteps
-        ? shot.at(i / flightSteps) : shot.ground((i - flightSteps) / rollSteps);
+      const rollStart = shot.putting ? 0 : flightSteps;
+      const point = i < rollStart ? shot.at(i / flightSteps) : shot.ground((i - rollStart) / rollSteps);
       points.set([point.x, point.y, point.z], i * 3);
       flightBounds.expandByPoint(vector.set(point.x, point.y, point.z));
     }
@@ -162,7 +165,9 @@ export function createRange(host) {
       const roll = Math.min(1, Math.max(0, (elapsed - 1500) / 450));
       const rollout = 1 - (1 - roll) ** 2;
       const progress = 1 - (1 - elapsed / duration) ** 2;
-      const point = shot.putting ? shot.ground(progress) : roll > 0 ? shot.ground(rollout) : shot.at(t);
+      let point = shot.at(t);
+      if (shot.putting) point = shot.ground(progress);
+      else if (roll > 0) point = shot.ground(rollout);
       ball.visible = elapsed !== duration || !(shot.holed || shot.water);
       ball.position.set(point.x, point.y, point.z);
       if (!shot.putting && chaseEnabled && t > 0.5) {

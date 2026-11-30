@@ -78,7 +78,10 @@ function groundMesh(hole, palette) {
     points.push(x, y, z);
     const stripes = Math.tanh(3 * Math.sin(z * .47 + x * .021)) * .5 + .5;
     color.setHex(palette.rough).lerp(accent.copy(first).lerp(second, stripes), 1 - smooth(-1, 1.25, fairwayEdge(hole, x, z)));
+    const tee = Math.hypot(x / 5.8, (z - .7) / 4.8);
+    color.lerp(accent.copy(second).multiplyScalar(1.17), 1 - smooth(.75, 1.18, tee));
     const green = greenRadius(hole, x, z);
+    color.lerp(accent.setHex(palette.green).multiplyScalar(.82), 1 - smooth(1.04, 1.15, green));
     color.lerp(accent.setHex(palette.green).multiplyScalar(1 + .026 * Math.sin(z * 1.18)), 1 - smooth(.94, 1.06, green));
     for (const trap of bunkers) color.lerp(accent.setHex(palette.sand), 1 - smooth(.92, 1.06, oval(trap, x, z)));
     const speckle = Math.sin(i * 325.17 + j * 782.62);
@@ -93,7 +96,16 @@ function groundMesh(hole, palette) {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = `varying vec2 turfUV;\n${shader.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nturfUV = position.xz;');
+    shader.fragmentShader = `varying vec2 turfUV;\n${noise}\n${shader.fragmentShader}`
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float grain = noise(turfUV * 5.7) * .085 + noise(turfUV * vec2(1.6,.7)) * .07;
+        diffuseColor.rgb *= .925 + grain;`);
+  };
+  return new THREE.Mesh(geometry, material);
 }
 
 function vegetation(hole, layout, group) {
@@ -153,6 +165,13 @@ export function buildLandscape(hole) {
   const layout = layoutFor(hole);
   const group = new THREE.Group();
   group.add(groundMesh(hole, layout.palette));
+  const teeMarker = new THREE.SphereGeometry(.24, 10, 6);
+  const markerPaint = new THREE.MeshLambertMaterial({ color: 0xeae8db });
+  for (const x of [-3.4, 3.4]) {
+    const marker = new THREE.Mesh(teeMarker, markerPaint);
+    marker.position.set(x, heightAt(hole, x, -.8) + .14, -.8);
+    group.add(marker);
+  }
   for (const hazard of layout.water) group.add(waterMesh(hazard, layout.palette.water, layout.palette.sky));
   vegetation(hole, layout, group);
   return group;

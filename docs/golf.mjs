@@ -75,8 +75,11 @@ export function playStroke(metrics, setup) {
   let airEnd = putting ? 0 : 1;
   // Find first contact, not just the nominal carry point on the other side of a hill.
   const steps = Math.max(1, Math.ceil(plannedCarry / 1.25));
+  const hits = t => {
+    const point = flight(t);
+    return point.y <= surfaceHeight(hole, point.x, point.z) + lift;
+  };
   for (let i = 1; i < steps; i++) {
-    const hits = t => { const p = flight(t); return p.y <= surfaceHeight(hole, p.x, p.z) + lift; };
     if (!hits(i / steps)) continue;
     let lo = (i - 1) / steps, hi = i / steps;
     for (let j = 0; j < 10; j++) {
@@ -101,12 +104,16 @@ export function playStroke(metrics, setup) {
     const velocity = Math.hypot(vx, vz);
     if (velocity < 0.02) break;
     const lie = lieAt(hole, finish);
-    const friction = resistance * (lie === 'rough' ? 1.42 : lie === 'sand' ? 2.65 : !putting && lie === 'green' ? 0.79 : 1);
+    let friction = resistance;
+    if (lie === 'rough') friction *= 1.42;
+    if (lie === 'sand') friction *= 2.65;
+    if (!putting && lie === 'green') friction *= .79;
     const grade = slopeAt(hole, finish.x, finish.z);
     const component = v => Math.max(-0.62, Math.min(0.62, -10.72 * v / friction));
     const ax = friction * (component(grade.x) - vx / velocity);
     const az = friction * (component(grade.z) - vz / velocity);
-    const dt = Math.min(1 / 30, velocity ** 2 / -(ax * vx + az * vz));
+    const step = 1 / 30;
+    const dt = Math.min(step, velocity ** 2 / -(ax * vx + az * vz));
     const dx = (vx + ax * dt / 2) * dt, dz = (vz + az * dt / 2) * dt;
     const nearest = Math.max(0, Math.min(1, (-finish.x * dx - (finish.z + hole.length) * dz) / (dx * dx + dz * dz || 1)));
     const gap = Math.hypot(finish.x + dx * nearest, finish.z + dz * nearest + hole.length);
@@ -116,7 +123,7 @@ export function playStroke(metrics, setup) {
     path.push(next);
     finish = next;
     water = lieAt(hole, finish) === 'water';
-    if (holed || dt < 1 / 30) break;
+    if (holed || dt < step) break;
     vx += ax * dt;
     vz += az * dt;
   }
@@ -127,6 +134,11 @@ export function playStroke(metrics, setup) {
     const f = step % 1;
     return onSurface(p.x + (q.x - p.x) * f, p.z + (q.z - p.z) * f);
   };
-  return { at: t => t === 0 ? start : t === 1 || putting ? impact : flight(t * airEnd), ground, finish,
-    holed, water, carry, total: carry + rolled, lateral: (finish.x - from.x) * cos + (finish.z - from.z) * sin, putting };
+  function at(t) {
+    if (t === 0) return start;
+    if (putting || t === 1) return impact;
+    return flight(t * airEnd);
+  }
+  return { at, ground, finish, holed, water, carry, total: carry + rolled,
+    lateral: (finish.x - from.x) * cos + (finish.z - from.z) * sin, putting };
 }
