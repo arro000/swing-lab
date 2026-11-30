@@ -90,7 +90,7 @@ export function createRange(host) {
   arc.frustumCulled = false;
   scene.add(arc);
   host.append(renderer.domElement);
-  let frame;
+  let frame, chaseEnabled;
   const lookAt = new THREE.Vector3();
 
   function render() { renderer.render(scene, camera); }
@@ -115,7 +115,9 @@ export function createRange(host) {
   resize();
   new ResizeObserver(resize).observe(host);
 
-  function play(shot) {
+  function play(shot, onChase) {
+    chaseEnabled = true;
+    let chasing = false;
     cancelAnimationFrame(frame);
     for (let i = 0; i <= 64; i++) {
       const { x, y, z } = shot.putting ? shot.ground(i / 64) : shot.at(i / 64);
@@ -141,7 +143,11 @@ export function createRange(host) {
       const progress = shot.putting ? 1 - (1 - elapsed / duration) ** 2 : t;
       const point = shot.putting ? shot.ground(progress) : roll > 0 ? shot.ground(1 - (1 - roll) ** 2) : shot.at(t);
       ball.position.set(point.x, elapsed === duration && shot.holed ? -0.10 : point.y, point.z);
-      if (!shot.putting && t > 0.5) {
+      if (!shot.putting && chaseEnabled && t > 0.5) {
+        if (!chasing) {
+          chasing = true;
+          onChase();
+        }
         const blend = THREE.MathUtils.smoothstep(t, 0.5, 0.82);
         // Keep the ball below the top HUD and bring the landing area into view.
         chaseCamera.set(point.x - heading.x * 17 + heading.y * 6, point.y * 0.52 + 12,
@@ -185,5 +191,10 @@ export function createRange(host) {
     ball.position.set(from.x, putting ? 0.17 : 0.38, from.z);
     render();
   }
-  return { configure, play };
+  function resetCamera() {
+    chaseEnabled = false;
+    positionCamera();
+    render();
+  }
+  return { configure, play, resetCamera };
 }

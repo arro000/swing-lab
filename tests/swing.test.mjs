@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { rightStick } from '../docs/controller.mjs';
+import { controllerActions, rightStick } from '../docs/controller.mjs';
 import { clampStick, gradeSwing, simulateShot, surfaces, trackSwing } from '../docs/swing.mjs';
 
 test('a stationary backswing charges to 100%; the release locks power and measures rhythm', () => {
@@ -49,4 +49,10 @@ test('surface affects carry and roll; a clean swing stays on the target line', (
   const miss = simulateShot({ path: -3, transition: 75, rhythm: 390, contact: 8 });
   assert.ok(miss.carry < 145 && miss.lateral > 0);
   assert.equal(miss.at(1).x, miss.lateral);
+});
+
+test('D-pad and advance act once per press with standard controller mapping', () => {
+  const buttons = Array.from({ length: 16 }, (_, index) => ({ pressed: [0, 12, 15].includes(index) }));
+  assert.deepEqual(controllerActions(buttons, []), { club: -1, shot: 1, advance: true });
+  assert.deepEqual(controllerActions(buttons, buttons.map(button => button.pressed)), { club: 0, shot: 0, advance: false });
 });

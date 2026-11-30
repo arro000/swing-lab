@@ -22,3 +22,9 @@ export async function pulse(gamepad, impact) {
     return false;
   }
 }
+
+export function controllerActions(buttons, previous) {
+  const pressed = index => Number(Boolean(buttons[index]?.pressed && !previous[index]));
+  return { club: pressed(13) - pressed(12), shot: pressed(15) - pressed(14),
+    advance: Boolean(pressed(0) || pressed(2)) };
+}

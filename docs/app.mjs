@@ -1,5 +1,5 @@
 import { clubs, distanceToPin, holes, lieAt, maxYards, playStroke, shots, windAt } from './golf.mjs?v=1.6';
-import { pulse, rightStick } from './controller.mjs?v=1.5';
+import { controllerActions, pulse, rightStick } from './controller.mjs?v=1.7';
 import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.5';
 
 const byId = id => document.getElementById(id);
@@ -33,6 +33,12 @@ for (const [select, options] of [[club, clubs], [type, shots]]) {
   for (const [key, option] of Object.entries(options)) select.add(new Option(option.name, key));
 }
 const powerMeter = byId('power-meter');
+const resetCamera = byId('reset-camera');
+resetCamera.addEventListener('click', () => {
+  range?.resetCamera();
+  resetCamera.hidden = true;
+  stick.focus({ preventScroll: true });
+});
 const strikeBall = byId('strike-ball');
 let strike = zero;
 function strikeLabel() {
@@ -92,7 +98,7 @@ function setupView() {
   const compass = ['Tailwind', 'Tail ↗', 'Crosswind →', 'Head ↘', 'Headwind', 'Head ↙', 'Crosswind ←', 'Tail ↖'];
   byId('wind-direction').textContent = putting ? 'Off for putts' : speed ? compass[Math.round((direction + 360) / 45) % 8] : 'Calm';
   byId('strike').disabled = putting || Boolean(pending);
-  byId('timing-mark').setAttribute('transform', `rotate(${targetPower * 3.6})`);
+  byId('timing-mark').setAttribute('r', String(42 * targetPower / 100));
   byId('hole-info').textContent = `${inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : 'Practice'} · ${formatDistance(distance, putting)} to pin`;
   const running = cards.reduce((sum, score, index) => sum + score - holes[index].par, 0);
   byId('round-score').textContent = inRound() ? `${scoreLabel(running)} · ${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}` : '';
@@ -102,7 +108,6 @@ function setupView() {
   const windText = putting ? 'Wind off for putts' : [crossText, tailText].filter(Boolean).join(' · ') || 'Calm';
   byId('shot-plan').textContent = `${targetPower}% target · ${windText}`;
   byId('shot-hud').textContent = `${targetPower}% target · 100% full`;
-  byId('active-club').textContent = clubs[club.value].name;
 }
 
 function formatDistance(yards, feet = false) {
@@ -110,6 +115,7 @@ function formatDistance(yards, feet = false) {
 }
 
 function configureRange() {
+  resetCamera.hidden = true;
   const hole = currentHole();
   range?.configure(hole, surfaces[lie.value], from, club.value === 'putter', Number(aim.value));
   setupView();
@@ -197,7 +203,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=1.5').then(({ createRange }) => {
+import('./course.mjs?v=1.7').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
@@ -223,10 +229,9 @@ function setPhase(text) {
 }
 
 function meter(power, releasing = false, remaining = 1) {
-  charge.style.strokeDashoffset = String(100 - Math.min(100, power) * remaining);
+  charge.setAttribute('r', String(42 * Math.min(100, power) * remaining / 100));
   powerMeter.classList.toggle('releasing', releasing);
   powerMeter.classList.toggle('overpowered', power > targetPower + 4);
-  byId('power-cursor').setAttribute('transform', `rotate(${Math.min(100, power) * remaining * 3.6})`);
   byId('power').textContent = `${Math.round(power)}%`;
 }
 
@@ -330,7 +335,8 @@ function sample({ x, y }, time) {
   outcome.textContent = shot.holed ? 'Holed!' : `${formatDistance(remaining, shot.putting || remaining < 13)} left`;
   outcome.classList.toggle('off-target', !shot.holed && miss > 3);
   byId('shot-context').textContent = `${clubs[club.value].name} · ${surfaces[lie.value].name}${!shot.putting && strikeLabel() !== 'Center' ? ` · ${strikeLabel()}` : ''}`;
-  range?.play(shot);
+  resetCamera.hidden = true;
+  range?.play(shot, () => { resetCamera.hidden = false; });
   if (inRound()) {
     strokes++;
     pending = shot;
@@ -447,6 +453,25 @@ stick.addEventListener('blur', () => {
   if (pointer === undefined && !controllerSwing) finish();
 });
 
+let previousButtons = [];
+function useControllerButtons() {
+  const buttons = gamepad?.buttons ?? [];
+  const actions = controllerActions(buttons, previousButtons);
+  previousButtons = Array.from(buttons, button => button.pressed);
+  if (swing || pointer !== undefined || drag || document.hidden) return;
+  if (pending) {
+    if (actions.advance) advance.click();
+    return;
+  }
+  const change = (select, direction) => {
+    if (!direction || select.disabled) return;
+    select.selectedIndex = (select.selectedIndex + direction + select.length) % select.length;
+    select.dispatchEvent(new Event('change'));
+  };
+  change(club, actions.club);
+  change(type, actions.shot);
+}
+
 // The browser exposes a standard-mapped pad after a physical input on the focused page.
 function pollController(time) {
   let pads;
@@ -457,10 +482,12 @@ function pollController(time) {
     controllerSwing = false;
     controllerArmed = false;
     neutralSince = undefined;
+    previousButtons = Array.from(next?.buttons ?? [], button => button.pressed);
     gamepad = next;
     device.textContent = controllerStatus();
   }
   gamepad = next;
+  useControllerButtons();
   if (gamepad && !pending && !pointer && !keys.size && !drag && (!swing || controllerSwing)) {
     const point = rightStick(gamepad);
     if (!point.x && !point.y) {
