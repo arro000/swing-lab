@@ -1,0 +1,56 @@
+<div align="center">
+  <h1>Swing Lab</h1>
+  <p><strong>A quick swing-stick practice range for PGA TOUR 2K25 players.</strong></p>
+  <p><a href="https://arro000.github.io/swing-lab/"><strong>Open the practice range →</strong></a></p>
+
+  [![GitHub Pages](https://img.shields.io/badge/play-GitHub%20Pages-18241e?style=flat-square)](https://arro000.github.io/swing-lab/)
+  [![MIT License](https://img.shields.io/badge/license-MIT-d7fa9d?style=flat-square)](LICENSE)
+</div>
+
+## Why Swing Lab?
+
+Practice the shape and timing of an angled analog swing without loading a round. Swing Lab keeps the focus on the stick movement and shows what happened as soon as you reach contact.
+
+## Highlights
+
+- **Analog-style stick** with circular travel, a visible target line, and a trace of your last swing.
+- **Movable, lockable controls** so you can position the stick for your thumb or mouse.
+- **Four post-swing metrics** inspired by EvoSwing: swing path, transition, rhythm, and contact.
+- **Touch, mouse, and keyboard** support in a layout that adapts to the screen.
+
+## How It Works
+
+1. Drag the dotted handle to place the stick, then select **Lock position** if you want to keep it there.
+2. Pull down-left to the hollow ring. Without letting go, sweep up-right to the solid dot.
+3. Read **Last swing**: path and contact show angle error; transition shows peak pull; rhythm shows the time from peak pull to contact.
+
+On a keyboard, tab to the handle and use the arrow keys to move the stick. To swing, tab to the stick, hold **Down** to pull back, then switch to **Up** to sweep forward. **Left** and **Right** steer across the guide.
+
+The targets (84% pull and 270 ms forward stroke) are Swing Lab practice targets, not official game timings or scoring. Swing Lab is independent and doesn't connect to PGA TOUR 2K25 or simulate ball flight.
+
+## Run Locally
+
+From the repository root, serve the static site with Python 3 and open <http://localhost:8000>:
+
+```sh
+python3 -m http.server 8000 --directory docs
+```
+
+Run the scoring tests with Node.js 20 or newer:
+
+```sh
+node --test tests/swing.test.mjs
+```
+
+## Privacy
+
+No accounts, analytics, or uploads. Stick position and swing results are held in the current page and reset on reload.
+
+## Project Structure
+
+- `docs/` — static app and swing metrics; GitHub Pages serves this directory from `main`.
+- `tests/` — tests for input clamping and the four metrics.
+
+## License
+
+[MIT](LICENSE). PGA TOUR 2K25 and EvoSwing are referenced for identification only. This is not an official or endorsed product.

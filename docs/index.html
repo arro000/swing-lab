@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101916">
+  <meta name="description" content="A free, unofficial swing-stick trainer for PGA TOUR 2K25 players.">
+  <title>Swing Lab — Swing Stick Trainer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23d7fa9d'/%3E%3Cpath d='m11 25 10-18m-7 2 7-2 2 7' stroke='%23101916' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <span class="eyebrow"><span class="dot"></span> THE PRACTICE RANGE</span>
+      <h1>Swing Lab<span>.</span></h1>
+      <p>An unofficial swing-stick trainer for PGA TOUR 2K25.</p>
+    </header>
+    <div class="layout">
+      <section class="range" aria-label="Practice range">
+        <div class="range-bar">
+          <span id="phase" class="eyebrow" role="status">READY</span>
+          <button id="lock" type="button" aria-pressed="false">Lock position</button>
+        </div>
+        <div id="field" class="field">
+          <div id="pad" class="pad">
+            <button id="stick" class="stick" type="button" aria-label="Swing stick" aria-describedby="hint">
+              <svg class="dial" viewBox="-100 -100 200 200" aria-hidden="true">
+                <circle r="91" class="outer-ring"/><circle r="70" class="inner-ring"/>
+                <path d="M-91 0h182 M0-91v182" class="crosshair"/>
+                <path d="M-41 75L39-72" class="guide"/>
+                <circle cx="-32" cy="59" r="8" class="back-target"/>
+                <circle cx="32" cy="-59" r="8" class="forward-target"/>
+                <polyline id="trace" />
+              </svg>
+              <span id="thumb" class="thumb" aria-hidden="true"></span>
+            </button>
+            <button id="grip" class="grip" type="button" aria-label="Move stick with arrow keys" title="Drag or use arrow keys to move the stick">⠿</button>
+          </div>
+        </div>
+        <p id="hint" class="hint">Pull to the lower ring, then sweep through to the dot. Arrow keys also work.</p>
+      </section>
+      <section class="report" aria-labelledby="results">
+        <span class="eyebrow">SWING ANALYSIS</span>
+        <h2 id="results">Last swing</h2>
+        <p id="summary" class="summary" role="status">Take a swing to see your numbers.</p>
+        <dl>
+          <div><dt>Swing path <small>Backswing angle</small></dt><dd id="path">—</dd></div>
+          <div><dt>Transition <small>Peak pull · target 84%</small></dt><dd id="transition">—</dd></div>
+          <div><dt>Rhythm <small>Forward stroke · target 270 ms</small></dt><dd id="rhythm">—</dd></div>
+          <div><dt>Contact <small>Forward angle</small></dt><dd id="contact">—</dd></div>
+        </dl>
+      </section>
+    </div>
+    <footer><a href="https://github.com/arro000/swing-lab">Source &amp; guide</a><span>Unofficial · v1.0</span></footer>
+  </main>
+</body>
+</html>
