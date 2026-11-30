@@ -50,7 +50,7 @@ function setStrike(x, y) {
 function pickStrike(event) {
   const bounds = strikeBall.getBoundingClientRect();
   setStrike((event.clientX - bounds.left - bounds.width / 2) / (bounds.width * 0.42),
-    (bounds.top + bounds.height / 2 - event.clientY) / (bounds.height * 0.42));
+    (event.clientY - bounds.top - bounds.height / 2) / (bounds.height * 0.42));
 }
 strikeBall.addEventListener('pointerdown', event => {
   if (event.button !== 0) return;
