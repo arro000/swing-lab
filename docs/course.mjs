@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 
-import { ballLift } from './golf.mjs?v=2.2';
-import { buildLandscape, createSky } from './landscape.mjs?v=2.2';
-import { heightAt, layoutFor, slopeAt, surfaceHeight, waterAt } from './terrain.mjs?v=2.2';
+import { ballLift } from './golf.mjs?v=2.3';
+import { buildLandscape, createSky } from './landscape.mjs?v=2.3';
+import { heightAt, layoutFor, slopeAt, surfaceHeight, waterAt } from './terrain.mjs?v=2.3';
 
 export function createRange(host) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });

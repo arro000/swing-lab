@@ -1,10 +1,15 @@
-import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.2';
-import { clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shots, windAt } from './golf.mjs?v=2.2';
-import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.2';
-import { clampStick, contactDepth, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.2';
-import { layoutFor } from './terrain.mjs?v=2.2';
+import { aimAngle, aimPower, dragTarget, stickTarget } from './aim.mjs?v=2.3';
+import { clubs, distanceToPin, holes, lieAt, planShot, playStroke, recommendShot, shots, windAt } from './golf.mjs?v=2.3';
+import { controllerActions, pulse, readStick, rightStick } from './controller.mjs?v=2.3';
+import { clampStick, contactDepth, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=2.3';
+import { layoutFor } from './terrain.mjs?v=2.3';
 
 const byId = id => document.getElementById(id);
+function setIconAction(button, icon, label) {
+  button.querySelector('use').setAttribute('href', `vendor/lucide.svg#${icon}`);
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
 const [field, pad, stick, thumb, grip, lock, phase, trace, map, lie, report, charge, replay] =
   ['field', 'pad', 'stick', 'thumb', 'grip', 'lock', 'phase', 'trace', 'map', 'lie', 'report', 'charge', 'replay'].map(byId);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -17,6 +22,7 @@ const device = byId('device');
 const controls = byId('controls');
 controls.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !controls.open) return;
+  event.stopPropagation();
   controls.open = false;
   controls.querySelector('summary').focus();
 });
@@ -49,19 +55,38 @@ function toggleShape(open) {
 }
 shapeButton.addEventListener('click', () => toggleShape(shapePanel.hidden));
 shapePanel.addEventListener('keydown', event => {
-  if (event.key === 'Escape') { toggleShape(false); shapeButton.focus(); }
+  if (event.key !== 'Escape' || shapePanel.hidden) return;
+  event.stopPropagation();
+  toggleShape(false);
+  shapeButton.focus();
 });
 const pill = byId('shot-pill');
+const closeReport = byId('close-report');
+const restartDialog = byId('restart-round');
+const newRound = byId('new-round');
 let reportTimer;
+function hideReport() {
+  const restoreFocus = report.contains(document.activeElement);
+  clearTimeout(reportTimer);
+  report.hidden = true;
+  pill.hidden = !lastShot;
+  if (restoreFocus && !pill.hidden) pill.focus({ preventScroll: true });
+}
 function revealReport() {
   clearTimeout(reportTimer);
   report.hidden = false;
   pill.hidden = true;
-  reportTimer = setTimeout(() => {
-    if (!report.hidden) { report.hidden = true; pill.hidden = !lastShot; }
-  }, 7000);
+  reportTimer = setTimeout(hideReport, 7000);
 }
-pill.addEventListener('click', revealReport);
+closeReport.addEventListener('click', hideReport);
+pill.addEventListener('click', () => {
+  revealReport();
+  replayPath(false);
+  closeReport.focus({ preventScroll: true });
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !report.hidden && !restartDialog.open) hideReport();
+});
 const resetCamera = byId('reset-camera');
 const fullPath = byId('full-path');
 const shotLive = byId('shot-live');
@@ -242,10 +267,8 @@ function resetHole() {
   type.value = club.value === 'putter' ? 'putt' : 'normal';
   setStrike(0, 0, false);
   if (inRound()) presetRoundShot();
-  clearTimeout(reportTimer);
   lastShot = undefined;
-  pill.hidden = true;
-  report.hidden = true;
+  hideReport();
   setPlayControls(false);
   configureRange();
   setPhase('READY');
@@ -267,6 +290,21 @@ modeSelect.addEventListener('change', () => {
   cards = [];
   if (!puttingPractice() && lie.disabled) lie.value = 'fairway';
   resetHole();
+});
+function startRound() {
+  controls.open = false;
+  modeSelect.value = 'round';
+  modeSelect.dispatchEvent(new Event('change'));
+  stick.focus({ preventScroll: true });
+}
+newRound.addEventListener('click', () => {
+  if (inRound() && (strokes || cards.length)) {
+    restartDialog.returnValue = '';
+    restartDialog.showModal();
+  } else startRound();
+});
+restartDialog.addEventListener('close', () => {
+  if (restartDialog.returnValue === 'restart') startRound();
 });
 for (const field of [map, lie]) field.addEventListener('change', () => {
   finish();
@@ -298,6 +336,7 @@ powerInput.addEventListener('input', () => applyAim({ angle: Number(aim.value), 
 byId('auto-aim').addEventListener('click', () => { manualPower = undefined; aim.value = 0; refreshAim(); });
 advance.addEventListener('click', () => {
   if (!pending) return;
+  hideReport();
   if (pending.holed) {
     if (++holeIndex === holes.length) {
       holeIndex = 0;
@@ -317,7 +356,7 @@ advance.addEventListener('click', () => {
   }
   stick.focus({ preventScroll: true });
 });
-import('./course.mjs?v=2.2').then(({ createRange }) => {
+import('./course.mjs?v=2.3').then(({ createRange }) => {
   range = createRange(byId('course'));
   configureRange();
 }).catch(() => { byId('graphics').hidden = false; });
@@ -376,9 +415,7 @@ function begin(input) {
   tracePoints = [[0, 0]];
   cancelAnimationFrame(replayFrame);
   cancelAnimationFrame(meterFrame);
-  clearTimeout(reportTimer);
-  report.hidden = true;
-  pill.hidden = !lastShot;
+  hideReport();
   meter(0);
   setPhase('PULL BACK');
   meterFrame = requestAnimationFrame(animateMeter);
@@ -386,13 +423,7 @@ function begin(input) {
 
 function finish() {
   cancelAnimationFrame(meterFrame);
-  if (swing) {
-    setPhase('TRY AGAIN');
-    if (lastShot) {
-      revealReport();
-      replayPath(false);
-    }
-  }
+  if (swing) setPhase('TRY AGAIN');
   swing = undefined;
   meter(0);
   thumb.style.transform = '';
@@ -479,9 +510,10 @@ function sample({ x, y }, time) {
     pending = shot;
     if (shot.holed) cards.push(strokes);
     const roundComplete = shot.holed && holeIndex === holes.length - 1;
-    if (roundComplete) advance.textContent = 'Play another round';
-    else if (shot.holed) advance.textContent = 'Next hole';
-    else advance.textContent = shot.water ? 'Replay from previous lie' : 'Play from here';
+    if (roundComplete) setIconAction(advance, 'flag', 'Play another round (Cross / X)');
+    else if (shot.holed) setIconAction(advance, 'flag-triangle-right', 'Next hole (Cross / X)');
+    else if (shot.water) setIconAction(advance, 'rotate-ccw', 'Replay from previous lie (Cross / X)');
+    else setIconAction(advance, 'arrow-right', 'Play from here (Cross / X)');
     setupView();
     if (roundComplete) outcome.textContent = `Round complete · ${cards.join(' / ')} strokes`;
     setPlayControls(true);
@@ -524,7 +556,7 @@ lock.addEventListener('click', () => {
   if (drag) grip.releasePointerCapture(drag.id);
   drag = undefined;
   lock.setAttribute('aria-pressed', locked);
-  lock.textContent = locked ? 'Stick locked' : 'Lock stick';
+  setIconAction(lock, locked ? 'lock' : 'lock-open', locked ? 'Unlock swing stick' : 'Lock swing stick');
   grip.hidden = locked;
 });
 grip.addEventListener('pointerdown', event => {
@@ -597,7 +629,7 @@ function useControllerButtons() {
   const buttons = gamepad?.buttons ?? [];
   const actions = controllerActions(buttons, previousButtons);
   previousButtons = Array.from(buttons, button => button.pressed);
-  if (swing || pointer !== undefined || drag || document.hidden) return;
+  if (swing || pointer !== undefined || drag || restartDialog.open || document.hidden) return;
   if (actions.shape && !shapeButton.disabled) toggleShape(shapePanel.hidden);
   if (pending) {
     if (actions.advance) advance.click();
@@ -627,7 +659,9 @@ function pollController(time) {
     device.textContent = controllerStatus();
   }
   gamepad = next;
+  requestAnimationFrame(pollController);
   useControllerButtons();
+  if (restartDialog.open) return;
   useAimStick(time);
   if (gamepad && !aimDrag && !pending && !pointer && !keys.size && !drag && (!swing || controllerSwing)) {
     const point = rightStick(gamepad);
@@ -649,7 +683,6 @@ function pollController(time) {
       }
     }
   }
-  requestAnimationFrame(pollController);
 }
 if (navigator.getGamepads) requestAnimationFrame(pollController);
 else device.textContent = controllerStatus();

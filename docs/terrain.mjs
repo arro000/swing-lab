@@ -1,6 +1,6 @@
-import pines from './layouts/pines.mjs?v=2.2';
-import dunes from './layouts/dunes.mjs?v=2.2';
-import desert from './layouts/desert.mjs?v=2.2';
+import pines from './layouts/pines.mjs?v=2.3';
+import dunes from './layouts/dunes.mjs?v=2.3';
+import desert from './layouts/desert.mjs?v=2.3';
 
 const layouts = { pines, dunes, desert };
 export const layoutFor = hole => hole.layout ?? layouts[hole.map];

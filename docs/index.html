@@ -6,33 +6,11 @@
   <meta name="theme-color" content="#101a21">
   <meta name="description" content="An unofficial swing-stick trainer for PGA TOUR 2K25 players.">
   <title>Swing Lab — Practice Range</title>
-  <link rel="stylesheet" href="style.css?v=2.2">
-  <script type="module" src="app.mjs?v=2.2"></script>
+  <link rel="stylesheet" href="style.css?v=2.3">
+  <script type="module" src="app.mjs?v=2.3"></script>
 </head>
 <body>
   <main>
-    <details id="controls" class="controls">
-      <summary>Controls</summary>
-      <div class="control-panel">
-        <div class="settings">
-          <label>Mode<select id="mode"><option value="practice">Practice</option><option value="round">3-hole round</option><option value="putting">Putting practice</option></select></label>
-          <label>Course<select id="map"><option value="pines">Pine Valley</option><option value="dunes">Coastal Dunes</option><option value="desert">Desert Ridge</option></select></label>
-        </div>
-        <div class="play-controls" aria-label="Shot setup">
-          <label>Lie<select id="lie"><option value="fairway">Fairway</option><option value="rough">Heavy rough</option><option value="sand">Bunker</option><option value="green">Green</option></select></label>
-          <label>Wind<select id="wind"><option value="0">Calm</option><option value="1" selected>Course wind</option><option value="2">Strong</option></select></label>
-          <label class="aim">Aim <output id="aim-value" for="aim">0°</output><input id="aim" type="range" min="-35" max="35" step="any" value="0"></label>
-          <label class="aim">Power <output id="aim-power-value" for="aim-power">100%</output><input id="aim-power" type="range" min="5" max="100" value="100"></label>
-          <button id="auto-aim" type="button">Reset aim</button>
-        </div>
-        <div class="device-controls">
-          <button id="lock" type="button" aria-pressed="false">Lock stick</button>
-          <button id="haptics" type="button">Test vibration</button>
-          <p id="device" role="status">Press a controller button to connect.</p>
-          <a href="https://github.com/arro000/swing-lab#how-it-works">Unofficial · Guide</a>
-        </div>
-      </div>
-    </details>
     <section class="range" aria-label="Practice range">
       <div id="course" class="course" aria-hidden="true"><span id="preview-marker" hidden></span></div>
       <div id="aim-surface" class="aim-surface" aria-hidden="true"></div>
@@ -42,16 +20,43 @@
         <div class="score-line"><span id="hole-info">Practice</span><span id="pin-distance">133 m to pin</span></div>
         <span id="round-score"></span>
       </header>
-      <div id="wind-hud" class="wind-hud" aria-label="Wind">
-        <svg viewBox="-27 -27 54 54" aria-hidden="true">
-          <circle class="meter-track" r="23"/><circle id="wind-fill" class="meter-fill" r="23" pathLength="100" transform="rotate(-90)"/>
-          <path id="wind-arrow" d="M0-12 8 2 2 0 2 11-2 11-2 0-8 2Z"/>
-        </svg>
-        <div><strong id="wind-speed">0 mph</strong><span id="wind-direction">Calm</span></div>
+      <div class="hud-tools">
+        <div id="wind-hud" class="wind-hud" aria-label="Wind">
+          <svg viewBox="-27 -27 54 54" aria-hidden="true">
+            <circle class="meter-track" r="23"/><circle id="wind-fill" class="meter-fill" r="23" pathLength="100" transform="rotate(-90)"/>
+            <path id="wind-arrow" d="M0-12 8 2 2 0 2 11-2 11-2 0-8 2Z"/>
+          </svg>
+          <div><strong id="wind-speed">0 mph</strong><span id="wind-direction">Calm</span></div>
+        </div>
+        <div class="hud-buttons">
+          <button id="new-round" class="icon-button primary-icon" type="button" aria-label="Start a new three-hole round" title="Start a new three-hole round"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#flag"/></svg></button>
+          <details id="controls" class="controls">
+            <summary class="icon-button" aria-label="Controls" title="Controls"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#settings"/></svg></summary>
+            <div class="control-panel">
+              <div class="settings">
+                <label>Mode<select id="mode"><option value="practice">Practice</option><option value="round">3-hole round</option><option value="putting">Putting practice</option></select></label>
+                <label>Course<select id="map"><option value="pines">Pine Valley</option><option value="dunes">Coastal Dunes</option><option value="desert">Desert Ridge</option></select></label>
+              </div>
+              <div class="play-controls" aria-label="Shot setup">
+                <label>Lie<select id="lie"><option value="fairway">Fairway</option><option value="rough">Heavy rough</option><option value="sand">Bunker</option><option value="green">Green</option></select></label>
+                <label>Wind<select id="wind"><option value="0">Calm</option><option value="1" selected>Course wind</option><option value="2">Strong</option></select></label>
+                <label class="aim">Aim <output id="aim-value" for="aim">0°</output><input id="aim" type="range" min="-35" max="35" step="any" value="0"></label>
+                <label class="aim">Power <output id="aim-power-value" for="aim-power">100%</output><input id="aim-power" type="range" min="5" max="100" value="100"></label>
+                <button id="auto-aim" class="icon-button" type="button" aria-label="Reset aim" title="Reset aim"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#target"/></svg></button>
+              </div>
+              <div class="device-controls">
+                <button id="lock" class="icon-button" type="button" aria-label="Lock swing stick" title="Lock swing stick" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#lock-open"/></svg></button>
+                <button id="haptics" class="icon-button" type="button" aria-label="Test vibration" title="Test vibration"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#smartphone"/></svg></button>
+                <p id="device" role="status">Press a controller button to connect.</p>
+                <a href="https://github.com/arro000/swing-lab#how-it-works">Unofficial · Guide</a>
+              </div>
+            </div>
+          </details>
+        </div>
       </div>
       <p id="graphics" class="graphics" hidden>3D unavailable · scoring still active</p>
       <section id="report" class="report" aria-labelledby="shot-title" hidden>
-        <div class="shot-head"><div><h2 id="shot-title">Last shot</h2><p id="shot-context"></p></div><strong id="outcome" role="status"></strong></div>
+        <div class="shot-head"><div><h2 id="shot-title">Last shot</h2><p id="shot-context"></p></div><strong id="outcome" role="status"></strong><button id="close-report" class="icon-button" type="button" aria-label="Hide shot results" title="Hide shot results"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#x"/></svg></button></div>
         <dl class="distances">
           <div><dt>Carry</dt><dd id="carry"></dd></div><div><dt>Total</dt><dd id="total"></dd></div><div><dt>Offline</dt><dd id="offline"></dd></div>
         </dl>
@@ -62,32 +67,32 @@
             <div><dt>ϟ Transition</dt><dd id="transition"></dd><small id="transition-detail"></small></div>
             <div><dt>⌁ Swing path</dt><dd id="path"></dd><small id="path-detail"></small></div>
           </dl>
-          <div class="shot-views"><button type="button" id="replay" class="replay" aria-label="Replay stick path">
+          <div class="shot-views"><button type="button" id="replay" class="replay" aria-label="Replay stick path" title="Replay stick path">
             <svg viewBox="-92 -92 184 184" aria-hidden="true">
               <circle r="86" class="inner-ring"/><path d="M0 76V-76" class="guide"/>
               <path id="replay-acceptance" class="acceptance"/>
               <polyline id="trace"/><circle id="trace-dot" r="7" visibility="hidden"/>
             </svg>
-            <span>Stick replay ↻</span>
-          </button><button type="button" id="full-path" hidden>Full path</button></div>
+            <svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#rotate-ccw"/></svg>
+          </button><button id="full-path" class="icon-button" type="button" aria-label="View full ball path" title="View full ball path" hidden><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#route"/></svg></button></div>
         </div>
       </section>
       <p id="shot-live" class="shot-live" hidden></p>
       <div class="quick-controls" aria-label="Quick shot controls">
-            <div class="shape">
-            <button id="shape" type="button" aria-expanded="false" aria-controls="shape-panel">Shot shape <kbd>L1</kbd></button>
-            <div id="shape-panel" class="shape-panel" hidden>
-          <fieldset id="strike" class="strike">
-            <legend>Ball strike</legend>
-            <button id="strike-ball" type="button" aria-label="Set ball strike point" aria-describedby="strike-help" class="strike-ball"><span id="strike-dot"></span></button>
-            <div><output id="strike-label">Center</output><p id="strike-help">Tap the ball, use arrow keys or the left stick.</p><button id="strike-reset" type="button">Reset</button></div>
-          </fieldset>
-            </div>
+        <div class="shape">
+          <button id="shape" class="icon-button" type="button" aria-label="Shot shape (L1 / LB)" title="Shot shape (L1 / LB)" aria-expanded="false" aria-controls="shape-panel"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#crosshair"/></svg></button>
+          <div id="shape-panel" class="shape-panel" hidden>
+            <fieldset id="strike" class="strike">
+              <legend>Ball strike</legend>
+              <button id="strike-ball" type="button" aria-label="Set ball strike point" aria-describedby="strike-help" class="strike-ball"><span id="strike-dot"></span></button>
+              <div><output id="strike-label">Center</output><p id="strike-help">Tap the ball, use arrow keys or the left stick.</p><button id="strike-reset" class="icon-button" type="button" aria-label="Reset ball strike" title="Reset ball strike"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#rotate-ccw"/></svg></button></div>
+            </fieldset>
           </div>
-        <button id="reset-camera" type="button" hidden>↶ Reset camera</button>
+        </div>
         <div class="shot-actions">
-          <button id="shot-pill" type="button" hidden>Last shot</button>
-          <button id="advance" type="button" title="Controller: Cross or X" hidden>Next hole</button>
+          <button id="reset-camera" class="icon-button" type="button" aria-label="Reset camera" title="Reset camera" hidden><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#focus"/></svg></button>
+          <button id="shot-pill" class="icon-button" type="button" aria-label="Show last shot" title="Show last shot" aria-controls="report" hidden><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#chart-no-axes-column"/></svg></button>
+          <button id="advance" class="icon-button primary-icon" type="button" aria-label="Play from here" title="Play from here" hidden><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#arrow-right"/></svg></button>
         </div>
       </div>
     </section>
@@ -131,9 +136,17 @@
           </svg>
           <span id="thumb" class="thumb" aria-hidden="true"></span>
         </button>
-        <button id="grip" class="grip" type="button" aria-label="Move swing stick" title="Drag or use arrow keys to move the stick">⠿</button>
+        <button id="grip" class="grip" type="button" aria-label="Move swing stick" title="Drag or use arrow keys to move the stick"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#grip"/></svg></button>
       </div>
     </div>
+    <dialog id="restart-round" aria-labelledby="restart-title" aria-describedby="restart-note">
+      <h2 id="restart-title">Start a new round?</h2>
+      <p id="restart-note">Your current round score will be lost.</p>
+      <form method="dialog">
+        <button id="cancel-round" class="icon-button" type="submit" aria-label="Keep current round" title="Keep current round" value="cancel" autofocus><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#x"/></svg></button>
+        <button id="confirm-round" class="icon-button primary-icon" type="submit" aria-label="Start new round" title="Start new round" value="restart"><svg class="icon" aria-hidden="true"><use href="vendor/lucide.svg#check"/></svg></button>
+      </form>
+    </dialog>
   </main>
 </body>
 </html>
