@@ -41,6 +41,8 @@ Choose **Practice** to repeat a setup without moving the ball. Select **Green** 
 
 Distances, wind, terrain, and cup capture are simplified training models. The three holes are fictional; this is local single-player stroke play, not online multiplayer.
 
+The power dial is separate from the stick. Its white tick marks suggested power; 100% is full charge. The wind dial points in the direction the wind blows relative to your aim, and fills to 100% at 20 mph. Under **Controls → Ball strike**, tap or drag the point of contact: left for draw, right for fade, low for backspin, and high for topspin. Putts ignore wind and ball-strike adjustments.
+
 ## Run Locally
 
 From the repository root, serve the static site with Python 3 and open <http://localhost:8000>:

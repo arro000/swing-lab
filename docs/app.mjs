@@ -1,4 +1,4 @@
-import { clubs, distanceToPin, holes, lieAt, maxYards, playStroke, shots, windAt } from './golf.mjs?v=1.5';
+import { clubs, distanceToPin, holes, lieAt, maxYards, playStroke, shots, windAt } from './golf.mjs?v=1.6';
 import { pulse, rightStick } from './controller.mjs?v=1.5';
 import { clampStick, gradeSwing, surfaces, TARGET_RHYTHM, trackSwing } from './swing.mjs?v=1.5';
 
@@ -32,6 +32,42 @@ const [modeSelect, club, type, wind, aim, advance] = ['mode', 'club', 'shot', 'w
 for (const [select, options] of [[club, clubs], [type, shots]]) {
   for (const [key, option] of Object.entries(options)) select.add(new Option(option.name, key));
 }
+const powerMeter = byId('power-meter');
+const strikeBall = byId('strike-ball');
+let strike = zero;
+function strikeLabel() {
+  return [strike.x < -0.1 ? 'Draw' : strike.x > 0.1 ? 'Fade' : '',
+    strike.y < -0.1 ? 'Topspin' : strike.y > 0.1 ? 'Backspin' : ''].filter(Boolean).join(' · ') || 'Center';
+}
+function setStrike(x, y) {
+  strike = clampStick(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+  const dot = byId('strike-dot');
+  dot.style.left = `${50 + 42 * strike.x}%`;
+  dot.style.top = `${50 - 42 * strike.y}%`;
+  byId('strike-label').textContent = strikeLabel();
+  strikeBall.setAttribute('aria-label', `Ball strike: ${strikeLabel()}`);
+}
+function pickStrike(event) {
+  const bounds = strikeBall.getBoundingClientRect();
+  setStrike((event.clientX - bounds.left - bounds.width / 2) / (bounds.width * 0.42),
+    (bounds.top + bounds.height / 2 - event.clientY) / (bounds.height * 0.42));
+}
+strikeBall.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  strikeBall.setPointerCapture(event.pointerId);
+  pickStrike(event);
+});
+strikeBall.addEventListener('pointermove', event => {
+  if (strikeBall.hasPointerCapture(event.pointerId)) pickStrike(event);
+});
+strikeBall.addEventListener('keydown', event => {
+  const delta = arrows[event.key];
+  if (!Array.isArray(delta)) return;
+  event.preventDefault();
+  setStrike(strike.x + delta[0] * 0.2, strike.y - delta[1] * 0.2);
+});
+byId('strike-reset').addEventListener('click', () => setStrike(0, 0));
+
 let holeIndex = 0, from = { x: 0, z: 0 }, strokes = 0, cards = [], pending, targetPower = 100;
 const inRound = () => modeSelect.value === 'round';
 const currentHole = () => inRound() ? holes[holeIndex] : holes.find(hole => hole.map === map.value);
@@ -46,6 +82,17 @@ function setupView() {
   targetPower = Math.max(5, Math.min(100, Math.round(100 * distance / expectedTotal)));
   const localWind = windAt(hole, from, Number(aim.value), Number(wind.value));
   const cross = Math.round(localWind.cross), tail = Math.round(localWind.tail);
+  const speed = Math.hypot(localWind.cross, localWind.tail);
+  const direction = Math.atan2(localWind.cross, localWind.tail) * 180 / Math.PI;
+  byId('wind-fill').style.strokeDashoffset = String(100 - Math.min(100, speed * 5));
+  const arrow = byId('wind-arrow');
+  arrow.style.visibility = speed ? 'visible' : 'hidden';
+  arrow.setAttribute('transform', `rotate(${direction})`);
+  byId('wind-speed').textContent = `${Math.round(speed)} mph`;
+  const compass = ['Tailwind', 'Tail ↗', 'Crosswind →', 'Head ↘', 'Headwind', 'Head ↙', 'Crosswind ←', 'Tail ↖'];
+  byId('wind-direction').textContent = putting ? 'Off for putts' : speed ? compass[Math.round((direction + 360) / 45) % 8] : 'Calm';
+  byId('strike').disabled = putting || Boolean(pending);
+  byId('timing-mark').setAttribute('transform', `rotate(${targetPower * 3.6})`);
   byId('hole-info').textContent = `${inRound() ? `Hole ${holeIndex + 1}/${holes.length} · Par ${hole.par}` : 'Practice'} · ${formatDistance(distance, putting)} to pin`;
   const running = cards.reduce((sum, score, index) => sum + score - holes[index].par, 0);
   byId('round-score').textContent = inRound() ? `${scoreLabel(running)} · ${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}` : '';
@@ -54,7 +101,8 @@ function setupView() {
   const tailText = tail ? `${Math.abs(tail)} mph ${tail < 0 ? 'head' : 'tail'}` : '';
   const windText = putting ? 'Wind off for putts' : [crossText, tailText].filter(Boolean).join(' · ') || 'Calm';
   byId('shot-plan').textContent = `${targetPower}% target · ${windText}`;
-  byId('shot-hud').textContent = `${clubs[club.value].name} · ${targetPower}% target`;
+  byId('shot-hud').textContent = `${targetPower}% target · 100% full`;
+  byId('active-club').textContent = clubs[club.value].name;
 }
 
 function formatDistance(yards, feet = false) {
@@ -73,6 +121,7 @@ function resetHole() {
   if (inRound()) lie.value = 'fairway';
   from = lie.value === 'green' ? { x: 0, z: -hole.length + 8 } : { x: 0, z: 0 };
   strokes = 0;
+  setStrike(0, 0);
   pending = undefined;
   aim.value = 0;
   club.value = lie.value === 'green' ? 'putter' : hole.par === 3 ? 'iron' : 'driver';
@@ -87,6 +136,7 @@ function setPlayControls(waiting) {
   map.disabled = inRound() || waiting;
   lie.disabled = inRound() || waiting;
   for (const field of [club, type, wind, aim]) field.disabled = waiting;
+  byId('strike').disabled = waiting || club.value === 'putter';
   advance.hidden = !waiting;
 }
 
@@ -174,10 +224,10 @@ function setPhase(text) {
 
 function meter(power, releasing = false, remaining = 1) {
   charge.style.strokeDashoffset = String(100 - Math.min(100, power) * remaining);
-  stick.classList.toggle('releasing', releasing);
-  byId('timing-mark').setAttribute('transform', `rotate(${targetPower * 3.6})`);
-  stick.classList.toggle('overpowered', power > targetPower + 4);
-  byId('power').textContent = power ? `${Math.round(power)}%` : '';
+  powerMeter.classList.toggle('releasing', releasing);
+  powerMeter.classList.toggle('overpowered', power > targetPower + 4);
+  byId('power-cursor').setAttribute('transform', `rotate(${Math.min(100, power) * remaining * 3.6})`);
+  byId('power').textContent = `${Math.round(power)}%`;
 }
 
 function animateMeter(time) {
@@ -268,7 +318,7 @@ function sample({ x, y }, time) {
   if (mode === 'controller' || mode === 'touch') void pulse(mode === 'controller' ? gamepad : undefined, true);
   const hole = currentHole();
   const shot = playStroke(result, { hole, from, club: clubs[club.value], type: shots[type.value],
-    lie: lie.value, aim: Number(aim.value), wind: Number(wind.value) });
+    lie: lie.value, aim: Number(aim.value), wind: Number(wind.value), strike });
   lastShot = tracePoints;
   const miss = Math.abs(shot.lateral);
   const side = shot.lateral < 0 ? 'left' : 'right';
@@ -279,7 +329,7 @@ function sample({ x, y }, time) {
   const remaining = distanceToPin(hole, shot.finish);
   outcome.textContent = shot.holed ? 'Holed!' : `${formatDistance(remaining, shot.putting || remaining < 13)} left`;
   outcome.classList.toggle('off-target', !shot.holed && miss > 3);
-  byId('shot-context').textContent = `${clubs[club.value].name} · ${surfaces[lie.value].name}`;
+  byId('shot-context').textContent = `${clubs[club.value].name} · ${surfaces[lie.value].name}${!shot.putting && strikeLabel() !== 'Center' ? ` · ${strikeLabel()}` : ''}`;
   range?.play(shot);
   if (inRound()) {
     strokes++;

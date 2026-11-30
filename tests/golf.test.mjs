@@ -26,3 +26,16 @@ test('putts roll, ignore wind, and capture the cup only at a manageable speed', 
   assert.equal(playStroke(clean, setup).holed, false);
   assert.equal(lieAt(tee.hole, setup.from), 'green');
 });
+
+test('strike point bends the shot and trades height for rollout; neutral is unchanged', () => {
+  const neutral = playStroke(clean, tee);
+  const draw = playStroke(clean, { ...tee, strike: { x: -0.8, y: 0 } });
+  const fade = playStroke(clean, { ...tee, strike: { x: 0.8, y: 0 } });
+  const backspin = playStroke(clean, { ...tee, strike: { x: 0, y: 0.8 } });
+  const topspin = playStroke(clean, { ...tee, strike: { x: 0, y: -0.8 } });
+  assert.ok(draw.finish.x < neutral.finish.x && fade.finish.x > neutral.finish.x);
+  assert.ok(backspin.at(0.5).y > neutral.at(0.5).y && topspin.at(0.5).y < neutral.at(0.5).y);
+  assert.ok(backspin.total - backspin.carry < topspin.total - topspin.carry);
+  const putting = { ...tee, club: clubs.putter, type: shots.putt };
+  assert.deepEqual(playStroke(clean, { ...putting, strike: { x: 0.8, y: 0.8 } }).finish, playStroke(clean, putting).finish);
+});

@@ -41,14 +41,17 @@ export function windAt(hole, from, aim, wind) {
     tail: wind * (east * Math.sin(bearing) + north * Math.cos(bearing)) };
 }
 
-export function playStroke(metrics, { hole, from, club, type, lie, aim, wind }) {
+export function playStroke(metrics, { hole, from, club, type, lie, aim, wind, strike = { x: 0, y: 0 } }) {
   const putting = club === clubs.putter;
   const { bearing, cross, tail } = windAt(hole, from, aim, wind);
   const base = simulateShot(metrics);
-  const air = putting ? 0 : type.height * Math.sqrt(club.yards / 145);
-  const carry = putting ? 0 : Math.max(1, base.carry / 145 * maxYards(club, type, lie) * (1 + tail * air * 0.012));
+  // Positive vertical strike is backspin; a strike above center adds topspin.
+  const spin = putting ? 0 : strike.y;
+  const apex = type.height * (1 + spin * 0.32);
+  const air = putting ? 0 : apex * Math.sqrt(club.yards / 145);
+  const carry = putting ? 0 : Math.max(1, base.carry / 145 * maxYards(club, type, lie) * (1 + tail * air * 0.012) * (1 - spin * 0.075));
   const roll = putting ? maxYards(club, type, lie, distanceToPin(hole, from)) * Math.min(1, metrics.transition / 100) * (1 - Math.min(0.1, Math.abs(metrics.rhythm - TARGET_RHYTHM) / 1800))
-    : carry * surfaces[lie].roll * type.roll;
+    : carry * surfaces[lie].roll * type.roll * (1 - spin * 0.62);
   const lateral = (base.lateral / Math.max(1, base.carry)) * (carry + roll) * (putting ? 0.48 : 1);
   const world = (forward, side, y) => ({
     x: from.x + Math.sin(bearing) * forward + Math.cos(bearing) * side,
@@ -57,9 +60,10 @@ export function playStroke(metrics, { hole, from, club, type, lie, aim, wind }) 
   });
   const height = putting ? 0.17 : 0.38;
   const drift = cross * air * carry * 0.009;
-  const at = t => world(carry * t, (putting ? 0 : lateral * (0.55 * t + 0.45 * t * t)) + drift * t * t,
-    height + club.loft * type.height * carry * t * (1 - t));
-  const ground = t => world(carry + roll * t, lateral * (putting ? t : 1) + drift, height);
+  const curve = putting ? 0 : strike.x * carry * 0.10;
+  const at = t => world(carry * t, (putting ? 0 : lateral * (0.55 * t + 0.45 * t * t)) + (drift + curve) * t * t,
+    height + club.loft * apex * carry * t * (1 - t));
+  const ground = t => world(carry + roll * t, lateral * (putting ? t : 1) + drift + curve, height);
   const startRoll = ground(0);
   const end = ground(1);
   const dx = end.x - startRoll.x;
@@ -69,5 +73,5 @@ export function playStroke(metrics, { hole, from, club, type, lie, aim, wind }) 
     && roll * (1 - closest) <= (putting ? 1.6 : 0.65);
   const finish = capture ? { x: 0, z: -hole.length } : end;
   return { at, ground: t => ground(t * (capture ? closest : 1)), finish, holed: capture,
-    carry, total: carry + roll * (capture ? closest : 1), lateral: lateral + drift, putting };
+    carry, total: carry + roll * (capture ? closest : 1), lateral: lateral + drift + curve, putting };
 }
