@@ -221,4 +221,8 @@ dd{margin:0;color:var(--cyan);font-weight:850;font-size:.86rem;font-variant-nume
 #guide-input-tip{margin-block:8px}
 .guide-footer{border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:.72rem}
 .guide-footer a{color:var(--cyan)}
+@media(max-width:719px){
+  #shot-guide{inset-inline:0;margin-inline:0;width:100%;max-width:none;border-inline:0}
+  .guide-header,.guide-body{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
+}
 @media(max-width:400px){.guide-views{grid-template-columns:1fr}}
